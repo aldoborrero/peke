@@ -14,6 +14,9 @@ import dev.aldoborrero.peke.data.model.Playlist
 import dev.aldoborrero.peke.data.model.SeriesTrackChoiceType
 import dev.aldoborrero.peke.data.model.ServerUserConfig
 import dev.aldoborrero.peke.kids.KidsModeState
+import dev.aldoborrero.peke.kids.data.KidProfile
+import dev.aldoborrero.peke.kids.playback.InARow
+import dev.aldoborrero.peke.kids.playback.inARow
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.PlaybackPreferences
 import dev.aldoborrero.peke.preferences.ShowNextUpWhen
@@ -45,6 +48,7 @@ import dev.aldoborrero.peke.util.LoadingState
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.configure
 import dev.aldoborrero.peke.util.reset
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -54,6 +58,7 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -117,6 +122,9 @@ class PlaybackViewModelTests {
     private val mockMediaSegmentsApi = mockk<MediaSegmentsApi>()
     private val mockPlayer = mockk<Player>(relaxed = true)
 
+    // Who is watching: a grown-up unless a test makes it a kid
+    private val kidsState = MutableStateFlow<KidsModeState>(KidsModeState.Inactive)
+
     fun create(destination: Destination): PlaybackViewModel =
         PlaybackViewModel(
             context = mockContext,
@@ -138,8 +146,8 @@ class PlaybackViewModelTests {
             musicService = mockMusicService,
             kidsModeService =
                 mockk {
-                    every { state } returns MutableStateFlow(KidsModeState.Inactive)
-                    every { isActive } returns false
+                    every { state } returns kidsState
+                    every { isActive } answers { kidsState.value is KidsModeState.Active }
                 },
             kidsAllowanceService = mockk(relaxed = true),
             destination = destination,
@@ -840,6 +848,444 @@ class PlaybackViewModelTests {
                     Assert.assertNull(state.currentSegment)
                 }
                 verify(exactly = 0) { mockPlayer.seekTo(any()) }
+            } finally {
+                viewModel.segmentJob?.cancel()
+            }
+        }
+
+    // The kids autoplay cap counts the episodes of a run, the first one included (spec 037)
+
+    private fun asKid(
+        autoplayEnabled: Boolean = true,
+        autoplayCap: Int = 3,
+    ) {
+        kidsState.value =
+            KidsModeState.Active(KidProfile(userId = 1, autoplayEnabled = autoplayEnabled, autoplayCap = autoplayCap), user)
+    }
+
+    /**
+     * A queue of [size] episodes, played from the first
+     */
+    private suspend fun TestScope.playQueue(size: Int = 14): PlaybackViewModel {
+        val queue = Playlist.fromMedia(List(size) { BaseItem(movie(name = "Episode ${it + 1}")) })
+        coEvery { mockUserLibraryApi.getItem(playlist.id, any()) } returns successResponse(playlist)
+        coEvery {
+            mockPlaylistCreator.createFrom(
+                item = playlist,
+                startIndex = any(),
+                sortAndDirection = any(),
+                shuffled = any(),
+                recursive = any(),
+                filter = any(),
+            )
+        } returns PlaylistCreationResult.Success(queue)
+        return createViewModel(Destination.PlaybackList(playlist.id))
+    }
+
+    private fun TestScope.endEpisode(viewModel: PlaybackViewModel) {
+        viewModel.onPlaybackStateChanged(Player.STATE_ENDED)
+        testScheduler.advanceUntilIdle()
+    }
+
+    /**
+     * What the next-up countdown does when it finishes, as [PlaybackPage] runs it: only with next-up offered and
+     * autoplay allowed
+     *
+     * @return whether the next episode started
+     */
+    private fun TestScope.countdownFinishes(viewModel: PlaybackViewModel): Boolean {
+        if (viewModel.state.value.nextUp == null || !viewModel.shouldAutoPlayNextUp()) return false
+        viewModel.autoPlayNextUp()
+        testScheduler.advanceUntilIdle()
+        return true
+    }
+
+    /**
+     * Watch without touching the remote until playback stops by itself
+     *
+     * @param onEpisode called while each episode plays and again after it ended
+     * @return how many episodes played, the first one included
+     */
+    private fun TestScope.watchUntilItStops(
+        viewModel: PlaybackViewModel,
+        onEpisode: () -> Unit = {},
+    ): Int {
+        var episodes = 1
+        while (episodes < 30) {
+            onEpisode()
+            endEpisode(viewModel)
+            onEpisode()
+            if (!countdownFinishes(viewModel)) break
+            episodes++
+        }
+        return episodes
+    }
+
+    private fun assertStoppedAtTheCap(viewModel: PlaybackViewModel) {
+        viewModel.state.value.also { state ->
+            Assert.assertTrue("the end screen shows", state.kidsEndScreen)
+            Assert.assertNull("no next episode on offer", state.nextUp)
+        }
+        Assert.assertFalse("no countdown", viewModel.shouldAutoPlayNextUp())
+    }
+
+    @Test
+    fun `A cap of N plays N episodes, the first one included, then the end screen`() =
+        runTest(testDispatcher) {
+            listOf(1, 3, 10).forEach { cap ->
+                asKid(autoplayCap = cap)
+                val viewModel = playQueue()
+
+                Assert.assertEquals("cap $cap", cap, watchUntilItStops(viewModel))
+                Assert.assertEquals(cap - 1, viewModel.state.value.playlistIndex)
+                assertStoppedAtTheCap(viewModel)
+            }
+        }
+
+    @Test
+    fun `Keys during and between episodes don't restart the cap`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+
+            // Pause, seek, showing the controls, audio or subtitles: every key reports an interaction
+            val episodes = watchUntilItStops(viewModel, onEpisode = { repeat(3) { viewModel.reportInteraction() } })
+
+            Assert.assertEquals(3, episodes)
+            assertStoppedAtTheCap(viewModel)
+        }
+
+    @Test
+    fun `Episodes started with Play now count`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+
+            repeat(2) {
+                endEpisode(viewModel)
+                Assert.assertNotNull(viewModel.state.value.nextUp)
+                // "Ver ya" on the next-up panel, a key press like any other
+                viewModel.reportInteraction()
+                viewModel.playNextUp()
+                testScheduler.advanceUntilIdle()
+            }
+            endEpisode(viewModel)
+
+            Assert.assertEquals(2, viewModel.state.value.playlistIndex)
+            assertStoppedAtTheCap(viewModel)
+        }
+
+    @Test
+    fun `Episodes reached with the player's Next count, and Next still works past the cap`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+
+            repeat(2) {
+                viewModel.reportInteraction()
+                viewModel.playNextUp()
+                testScheduler.advanceUntilIdle()
+            }
+            endEpisode(viewModel)
+            assertStoppedAtTheCap(viewModel)
+
+            // Past the cap, Next plays one more episode, which ends on the same screen
+            viewModel.reportInteraction()
+            viewModel.playNextUp()
+            testScheduler.advanceUntilIdle()
+            Assert.assertEquals(3, viewModel.state.value.playlistIndex)
+            Assert.assertFalse(viewModel.state.value.kidsEndScreen)
+            endEpisode(viewModel)
+            assertStoppedAtTheCap(viewModel)
+        }
+
+    @Test
+    fun `Previous doesn't lower the count`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+
+            endEpisode(viewModel)
+            Assert.assertTrue(countdownFinishes(viewModel))
+            // The second episode plays; back to the first, which is the third to play
+            viewModel.reportInteraction()
+            viewModel.playPrevious()
+            testScheduler.advanceUntilIdle()
+            Assert.assertEquals(0, viewModel.state.value.playlistIndex)
+            endEpisode(viewModel)
+
+            assertStoppedAtTheCap(viewModel)
+        }
+
+    @Test
+    fun `Watch again replays the last episode and ends on the same screen`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+            watchUntilItStops(viewModel)
+
+            viewModel.reportInteraction()
+            viewModel.kidsWatchAgain()
+            testScheduler.advanceUntilIdle()
+            Assert.assertFalse(viewModel.state.value.kidsEndScreen)
+            Assert.assertEquals(2, viewModel.state.value.playlistIndex)
+            verify { mockPlayer.seekTo(0) }
+            endEpisode(viewModel)
+
+            assertStoppedAtTheCap(viewModel)
+        }
+
+    @Test
+    fun `Leaving the player and starting again begins a new run`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            Assert.assertEquals(3, watchUntilItStops(playQueue()))
+
+            // From the home or a series page: a new player, so a new view model
+            Assert.assertEquals(3, watchUntilItStops(playQueue()))
+        }
+
+    @Test
+    fun `With autoplay off the next episode is offered without a countdown, however many were watched`() =
+        runTest(testDispatcher) {
+            asKid(autoplayEnabled = false, autoplayCap = 3)
+            val viewModel = playQueue()
+
+            repeat(5) {
+                endEpisode(viewModel)
+                viewModel.state.value.also { state ->
+                    Assert.assertNotNull(state.nextUp)
+                    Assert.assertFalse(state.kidsEndScreen)
+                }
+                Assert.assertFalse(viewModel.shouldAutoPlayNextUp())
+                viewModel.playNextUp()
+                testScheduler.advanceUntilIdle()
+            }
+            Assert.assertEquals(5, viewModel.state.value.playlistIndex)
+        }
+
+    @Test
+    fun `A film ends on the end screen whatever the cap`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val film = movie()
+            coEvery { mockUserLibraryApi.getItem(film.id) } returns successResponse(film)
+            val viewModel = createViewModel(Destination.Playback(film.id, 0L))
+
+            endEpisode(viewModel)
+
+            viewModel.state.value.also { state ->
+                Assert.assertTrue(state.kidsEndScreen)
+                Assert.assertNull(state.nextUp)
+            }
+        }
+
+    @Test
+    fun `A grown-up's queue has no cap and no end screen`() =
+        runTest(testDispatcher) {
+            setupPreferences { showNextUpWhen = ShowNextUpWhen.END_OF_PLAYBACK }
+            val viewModel = playQueue()
+
+            repeat(5) {
+                endEpisode(viewModel)
+                viewModel.state.value.also { state ->
+                    Assert.assertNotNull(state.nextUp)
+                    Assert.assertFalse(state.kidsEndScreen)
+                }
+                viewModel.playNextUp()
+                testScheduler.advanceUntilIdle()
+            }
+        }
+
+    @Test
+    fun `The in-a-row chip on next-up counts the episodes of the run, no number twice`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+            val chips = mutableListOf<InARow?>()
+
+            // The chip is drawn with next-up only, so not for the episode the cap stops on. Keys are pressed on the way.
+            do {
+                viewModel.reportInteraction()
+                endEpisode(viewModel)
+                if (viewModel.state.value.nextUp != null) chips += inARow(viewModel.episodesInRun, 3)
+            } while (countdownFinishes(viewModel))
+
+            Assert.assertEquals(listOf(InARow(1, 3), InARow(2, 3)), chips)
+            Assert.assertEquals(3, viewModel.episodesInRun)
+        }
+
+    @Test
+    fun `An episode that ends while the next one is starting does nothing`() =
+        runTest(testDispatcher) {
+            // At the cap it would put the end screen over the new episode, under it the next-up card
+            listOf(2, 5).forEach { cap ->
+                asKid(autoplayCap = cap)
+                val viewModel = playQueue()
+                // The next stream takes a second to negotiate; the first episode keeps playing meanwhile
+                coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } coAnswers {
+                    delay(1000)
+                    successResponse(PlaybackInfoResponse(mediaSources = listOf(mediaSource), playSessionId = playSessionId))
+                }
+                clearMocks(mockPlayer, answers = false)
+
+                // Next, or Play now, in the last second of the first episode, which then reaches its end
+                viewModel.playNextUp()
+                testScheduler.advanceTimeBy(100.milliseconds)
+                verify(exactly = 0) { mockPlayer.setMediaItem(any(), any<Long>()) }
+                viewModel.onPlaybackStateChanged(Player.STATE_ENDED)
+                testScheduler.advanceUntilIdle()
+
+                verify(exactly = 1) { mockPlayer.setMediaItem(any(), any<Long>()) }
+                viewModel.state.value.also { state ->
+                    Assert.assertEquals(1, state.playlistIndex)
+                    Assert.assertFalse("cap $cap: no end screen over the new episode", state.kidsEndScreen)
+                    Assert.assertNull("cap $cap: no next-up over the new episode", state.nextUp)
+                }
+                Assert.assertEquals(2, viewModel.episodesInRun)
+
+                // The new episode ends as any other
+                endEpisode(viewModel)
+                Assert.assertEquals(cap == 2, viewModel.state.value.kidsEndScreen)
+            }
+        }
+
+    @Test
+    fun `The end screen goes when playback resumes by any route, and comes back at the end`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+            watchUntilItStops(viewModel)
+            assertStoppedAtTheCap(viewModel)
+
+            // The remote's Play or Rewind key, or a seek from another device: the session plays, not the page
+            viewModel.onIsPlayingChanged(true)
+            Assert.assertFalse(viewModel.state.value.kidsEndScreen)
+            Assert.assertEquals(3, viewModel.episodesInRun)
+            viewModel.onIsPlayingChanged(false)
+            endEpisode(viewModel)
+            assertStoppedAtTheCap(viewModel)
+
+            // Pausing under the end screen, or stopping, isn't playing again
+            viewModel.onIsPlayingChanged(false)
+            assertStoppedAtTheCap(viewModel)
+        }
+
+    @Test
+    fun `Playing up to the very end, or watching again, doesn't lose the end screen`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 1)
+            val viewModel = playQueue()
+
+            // The episode plays, stalls and plays again in its last second, then ends
+            viewModel.onIsPlayingChanged(true)
+            viewModel.onIsPlayingChanged(false)
+            viewModel.onIsPlayingChanged(true)
+            viewModel.onIsPlayingChanged(false)
+            endEpisode(viewModel)
+            assertStoppedAtTheCap(viewModel)
+
+            viewModel.kidsWatchAgain()
+            testScheduler.advanceUntilIdle()
+            viewModel.onIsPlayingChanged(true)
+            Assert.assertFalse(viewModel.state.value.kidsEndScreen)
+            viewModel.onIsPlayingChanged(false)
+            endEpisode(viewModel)
+            assertStoppedAtTheCap(viewModel)
+        }
+
+    @Test
+    fun `The countdown asks the cap again when it fires`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+            endEpisode(viewModel)
+            Assert.assertTrue(viewModel.shouldAutoPlayNextUp())
+
+            // A grown-up lowers the cap while the countdown runs
+            asKid(autoplayCap = 1)
+            viewModel.autoPlayNextUp()
+            testScheduler.advanceUntilIdle()
+
+            Assert.assertEquals(0, viewModel.state.value.playlistIndex)
+            Assert.assertEquals(1, viewModel.episodesInRun)
+        }
+
+    @Test
+    fun `Choosing an episode from the queue clears next-up`() =
+        runTest(testDispatcher) {
+            asKid(autoplayCap = 3)
+            val viewModel = playQueue()
+            endEpisode(viewModel)
+            Assert.assertNotNull(viewModel.state.value.nextUp)
+
+            viewModel.playItemInPlaylist(
+                viewModel.state.value.playlist.items[2]
+                    .item,
+            )
+            testScheduler.advanceUntilIdle()
+
+            viewModel.state.value.also { state ->
+                Assert.assertEquals(2, state.playlistIndex)
+                Assert.assertNull(state.nextUp)
+            }
+            Assert.assertEquals(2, viewModel.episodesInRun)
+        }
+
+    /**
+     * A kid's second episode of the run, playing inside its credits, with the next episode offered during credits
+     */
+    private suspend fun TestScope.creditsOfSecondEpisode(cap: Int): PlaybackViewModel {
+        setupPreferences { showNextUpWhen = ShowNextUpWhen.DURING_CREDITS }
+        asKid(autoplayCap = cap)
+        coEvery { mockMediaSegmentsApi.getItemSegments(any()) } returns
+            successResponse(MediaSegmentDtoQueryResult(emptyList(), 0, 0))
+        val viewModel = playQueue()
+        coEvery { mockMediaSegmentsApi.getItemSegments(any()) } answers {
+            val credits =
+                MediaSegmentDto(
+                    id = UUID.randomUUID(),
+                    itemId = firstArg(),
+                    type = MediaSegmentType.OUTRO,
+                    startTicks = 5.seconds.inWholeTicks,
+                    endTicks = 10.seconds.inWholeTicks,
+                )
+            successResponse(MediaSegmentDtoQueryResult(listOf(credits), 1, 0))
+        }
+        every { mockPlayer.currentPosition } returns 5.5.seconds.inWholeMilliseconds
+        viewModel.playNextUp()
+        testScheduler.advanceTimeBy(1600.milliseconds)
+        Assert.assertEquals(2, viewModel.episodesInRun)
+        return viewModel
+    }
+
+    @Test
+    fun `Credits under the cap offer the next episode`() =
+        runTest(testDispatcher, timeout = 8.seconds) {
+            val viewModel = creditsOfSecondEpisode(cap = 3)
+            try {
+                viewModel.state.value.also { state ->
+                    Assert.assertNotNull(state.nextUp)
+                    Assert.assertFalse(state.kidsEndScreen)
+                }
+                Assert.assertTrue(viewModel.shouldAutoPlayNextUp())
+            } finally {
+                viewModel.segmentJob?.cancel()
+            }
+        }
+
+    @Test
+    fun `Credits at the cap offer nothing, and the end screen waits for the episode to end`() =
+        runTest(testDispatcher, timeout = 8.seconds) {
+            val viewModel = creditsOfSecondEpisode(cap = 2)
+            try {
+                viewModel.state.value.also { state ->
+                    Assert.assertNull(state.nextUp)
+                    Assert.assertFalse(state.kidsEndScreen)
+                }
+                viewModel.segmentJob?.cancel()
+                endEpisode(viewModel)
+                assertStoppedAtTheCap(viewModel)
             } finally {
                 viewModel.segmentJob?.cancel()
             }
