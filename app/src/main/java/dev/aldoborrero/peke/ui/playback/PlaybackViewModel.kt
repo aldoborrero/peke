@@ -193,6 +193,8 @@ class PlaybackViewModel
 
         // Mutex & Job for changing playlist index
         private val playlistMutex = Mutex()
+
+        @Volatile
         private var playlistJob: Job? = null
 
         val controllerViewState =
@@ -1161,6 +1163,12 @@ class PlaybackViewModel
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) {
                 Timber.v("Playback state is STATE_ENDED")
+                // The item ended while another one is starting (Next or Play now in its last second): what follows
+                // is already decided, and next-up or the end screen would land over the new item
+                if (playlistJob?.isActive == true) {
+                    Timber.v("Another item is starting, ignoring STATE_ENDED")
+                    return
+                }
                 viewModelScope.launchDefault {
                     when (val nextItem = state.value.nextItem()) {
                         is PlaylistItem.Intro -> {
@@ -1418,10 +1426,11 @@ class PlaybackViewModel
                 ?: false
 
         /**
-         * Play the next item because the next up countdown finished, as opposed to the user choosing to
+         * Play the next item because the next up countdown finished, as opposed to the user choosing to. The countdown
+         * decided to run when next-up appeared; the cap is asked again here, in case the count or the cap changed since.
          */
         fun autoPlayNextUp() {
-            playNextUp()
+            if (shouldAutoPlayNextUp()) playNextUp()
         }
 
         /**
@@ -1547,6 +1556,7 @@ class PlaybackViewModel
                     val state = state.value
                     val index = state.playlist.items.indexOfFirst { it.id == item.id }
                     if (index in state.playlist.items.indices) {
+                        cancelUpNextEpisode()
                         val toPlay = state.playlist.items[index]
                         _state.update { it.copy(playlistIndex = index) }
                         playlistJob?.cancel()
@@ -1889,6 +1899,9 @@ class PlaybackViewModel
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             screensaverService.keepScreenOn(isPlaying)
+            // The kids end screen never stays over playing video: playback can resume without the page, from the
+            // remote's media keys or a seek from another device. When it ends again the end screen comes back.
+            if (isPlaying) _state.update { if (it.kidsEndScreen) it.copy(kidsEndScreen = false) else it }
         }
 
         override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {

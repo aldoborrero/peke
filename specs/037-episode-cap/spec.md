@@ -49,12 +49,18 @@ without a countdown however many were watched, and a film or the last episode of
   would have offered the next episode early. Watch again replays that episode and ends on the same screen.
 - **FR-005** The player's Next stays usable past the cap (spec 001 FR-018): each press plays one more episode, which
   ends on the end screen. Autoplay doesn't come back in that run.
-- **FR-006** The count lives with the player's view model: it survives the screensaver, the app going to the
-  background and the controls, and ends when the kid leaves the player or the system kills the app.
+- **FR-006** The count lives with the player's view model and ends when the kid leaves the player. Leaving the app
+  ends it too: after Home, standby or anything else that stops the activity, `MainActivity.onRestart` goes back from
+  the player, so returning and pressing Play is a new run.
 - **FR-007** The chip counts the episodes of the run: "1 of 3", "2 of 3" on next-up, never a number twice and never
   past the cap.
 - **FR-008** A cap of 0 (no limit, PR #30's specs 030 and 033) never reaches the cap: the rule is still "fewer than N
   played", which `KidsAutoplayPolicy.allowNext` answers.
+- **FR-009** The end screen never stays over playing video. An episode that reaches its end while the next one is
+  starting (Next or Play now in its last second) shows neither the end screen nor next-up, and the end screen goes
+  when playback resumes by any route: the remote's media keys, a seek from another device, watch again.
+- **FR-010** The countdown asks the cap again when it fires, and choosing an episode from the queue row removes
+  next-up, so a cap lowered or a count raised while next-up shows isn't autoplayed past.
 
 ## Decisions
 
@@ -70,6 +76,8 @@ without a countdown however many were watched, and a film or the last episode of
 
 - `PlaybackViewModelTests` drives the real view model as a kid: caps 1, 3 and 10; keys during and between episodes;
   Play now; Next, also past the cap; Previous; watch again; leaving and starting again; autoplay off; a film; a
-  grown-up's queue; the chip's sequence. `KidsPlayerTest` covers the chip's numbers.
+  grown-up's queue; the chip's sequence on next-up; credits under the cap and at it; an episode ending while the next
+  starts; playback resuming under the end screen; the countdown firing after the cap was lowered; a pick from the
+  queue. `KidsPlayerTest` covers the chip's numbers.
 - On a TV with autoplay at 3: three episodes play, pausing and seeking on the way, and the end screen shows after the
   third.
