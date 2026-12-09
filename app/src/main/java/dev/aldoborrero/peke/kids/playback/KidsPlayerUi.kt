@@ -58,14 +58,14 @@ data class InARow(
 
 /**
  * The in-a-row chip for an episode that is ending: shown only when the kid's autoplay has a [cap]; it counts the
- * episodes played in a row, the one ending included, and never goes past the cap
+ * episodes of the run, the one ending included, and never goes past the cap
  *
- * @param playedInARow episodes autoplayed since the kid last pressed a button
+ * @param playedInARow episodes played in this run of the player, the one ending included (spec 037)
  */
 fun inARow(
     playedInARow: Int,
     cap: Int?,
-): InARow? = cap?.takeIf { it > 0 }?.let { InARow((playedInARow + 1).coerceAtMost(it), it) }
+): InARow? = cap?.takeIf { it > 0 }?.let { InARow(playedInARow.coerceIn(1, it), it) }
 
 /**
  * The player's title for a kid (PlayerPekeTV): the show and the episode on one line, "Space Pals · Episode 4"

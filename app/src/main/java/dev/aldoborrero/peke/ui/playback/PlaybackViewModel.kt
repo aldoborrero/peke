@@ -536,6 +536,10 @@ class PlaybackViewModel
                     return@withContext false
                 }
 
+                // It plays: one more of the run, and the end screen of the one before goes
+                if (playlistItem is PlaylistItem.Media) countInRun(item.id)
+                _state.update { it.copy(kidsEndScreen = false) }
+
                 val videoStream =
                     mediaSource
                         ?.mediaStreams
@@ -1172,9 +1176,14 @@ class PlaybackViewModel
                                     playNextUp()
                                 }
 
-                                // Kids mode always offers the next item; without autoplay it has no countdown
+                                // Kids mode offers the next item, without a countdown when autoplay is off, until
+                                // the run reaches the autoplay cap: then the end screen shows instead (spec 037)
                                 kidsModeService.isActive -> {
-                                    _state.update { it.copy(nextUp = nextItem.item) }
+                                    if (kidsRunAtCap()) {
+                                        _state.update { it.copy(nextUp = null, kidsEndScreen = true) }
+                                    } else {
+                                        _state.update { it.copy(nextUp = nextItem.item) }
+                                    }
                                 }
 
                                 prefs.showNextUpWhen == ShowNextUpWhen.NEXT_UP_NEVER -> {
@@ -1261,6 +1270,8 @@ class PlaybackViewModel
                                 if (currentSegment.type == MediaSegmentType.OUTRO &&
                                     prefs.showNextUpWhen == ShowNextUpWhen.DURING_CREDITS &&
                                     state.hasNext &&
+                                    // At the kids autoplay cap no next episode is offered (spec 037)
+                                    !kidsRunAtCap() &&
                                     outroShownSegments.add(currentSegment.id)
                                 ) {
                                     val nextItem = state.nextItem()
@@ -1363,42 +1374,61 @@ class PlaybackViewModel
                 }
             }
 
-        // Episodes autoplayed since the last interaction, for the kids mode cap
-        private var autoPlayedInARow = 0
+        // Kids mode: what has played in this run of the player, for the autoplay cap (spec 037). A run is this view
+        // model's life: it starts when a kid plays something from a page and ends when they leave the player.
+        @Volatile
+        private var episodesInRunCount = 0
+        private var lastCountedItemId: UUID? = null
 
         /**
-         * Episodes autoplayed since the last interaction, read by the kids next-up panel's in-a-row chip
+         * Episodes played in this run of the player, the one playing included and however each was reached (autoplay,
+         * Play now, Next, Previous). Playing the same one again right away (watch again) isn't another episode.
          */
-        val autoPlayedInARowCount: Int get() = autoPlayedInARow
+        val episodesInRun: Int get() = episodesInRunCount
 
-        /**
-         * Tracks interactions with the UI, which restart the kids autoplay cap
-         */
-        fun reportInteraction() {
-            autoPlayedInARow = 0
+        @Synchronized
+        private fun countInRun(itemId: UUID) {
+            if (itemId != lastCountedItemId) {
+                lastCountedItemId = itemId
+                episodesInRunCount++
+            }
         }
+
+        /**
+         * Every key pressed in the player reports here. It must not touch the kids autoplay cap: before spec 037 it
+         * restarted the count, so pausing or seeking in each episode made the cap never hold.
+         */
+        fun reportInteraction() = Unit
 
         /**
          * Autoplay follows only the kid's profile from the plugin (on/off and the cap); grown-ups don't watch in Peke
          */
         fun shouldAutoPlayNextUp(): Boolean =
             kidsModeService.state.value.profile
-                ?.let { profile -> KidsAutoplayPolicy.allowNext(profile, autoPlayedInARow) }
+                ?.let { profile -> KidsAutoplayPolicy.allowNext(profile, episodesInRun) }
+                ?: false
+
+        /**
+         * Whether a kid with autoplay on has watched as many episodes in this run as the cap allows: the end screen
+         * shows in place of the next episode. With autoplay off there is no cap, and the next episode is offered.
+         */
+        private fun kidsRunAtCap(): Boolean =
+            kidsModeService.state.value.profile
+                ?.let { profile -> profile.autoplayEnabled && !KidsAutoplayPolicy.allowNext(profile, episodesInRun) }
                 ?: false
 
         /**
          * Play the next item because the next up countdown finished, as opposed to the user choosing to
          */
         fun autoPlayNextUp() {
-            autoPlayedInARow++
             playNextUp()
         }
 
         /**
-         * Kids mode end screen: play the current item again
+         * Kids mode end screen: play the current item again. It is the same episode, so the run's count stays and it
+         * ends on the same screen.
          */
         fun kidsWatchAgain() {
-            reportInteraction()
             _state.update { it.copy(kidsEndScreen = false) }
             viewModelScope.launch(PekeDispatchers.Main + ExceptionHandler()) {
                 player.seekTo(0)

@@ -12,7 +12,10 @@ object KidsAutoplayPolicy {
     const val COUNTDOWN_SECONDS = 15L
 
     /**
-     * @param autoplayedInARow how many episodes were autoplayed since the last user interaction
+     * Whether the next episode may follow the one that is ending: a cap of N plays N episodes (spec 037)
+     *
+     * @param autoplayedInARow episodes played in this run of the player, the one ending included and however each
+     * was reached; keys don't restart it
      */
     fun allowNext(
         profile: KidProfile,
