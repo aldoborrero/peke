@@ -50,7 +50,6 @@ import dev.aldoborrero.peke.util.BlockingList
 import dev.aldoborrero.peke.util.DataLoadingState
 import dev.aldoborrero.peke.util.ExceptionHandler
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
-import dev.aldoborrero.peke.util.GetPersonsHandler
 import dev.aldoborrero.peke.util.LoadingState
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.successValue
@@ -65,7 +64,6 @@ import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
-import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import timber.log.Timber
 import java.util.SortedMap
 import java.util.TreeMap
@@ -277,6 +275,7 @@ class FavoritesViewModel
             filter: GetItemsFilter,
             viewOptions: ViewOptions,
         ): DataLoadingState<List<BaseItem?>> {
+            if (type !in favoriteOptions) return DataLoadingState.Success(emptyList())
             val collectionState =
                 CollectionFolderState(
                     item = DataLoadingState.Loading,
@@ -361,30 +360,14 @@ class FavoritesViewModel
                 overwriteIncludeTypes = false,
             )
 
-        private fun createGetPersonsRequest(filter: GetItemsFilter): GetPersonsRequest =
-            filter.applyTo(
-                GetPersonsRequest(
-                    isFavorite = true,
-                    fields = SlimItemFields,
-                ),
-            )
-
         private suspend fun createPager(
             type: BaseItemKind,
             filter: GetItemsFilter,
             sortAndDirection: SortAndDirection,
-        ): ApiRequestPager<*> =
-            when (type) {
-                BaseItemKind.PERSON -> {
-                    val request = createGetPersonsRequest(filter)
-                    ApiRequestPager(api, request, GetPersonsHandler, viewModelScope, pageSize = 50)
-                }
-
-                else -> {
-                    val request = createGetItemsRequest(type, filter, sortAndDirection)
-                    ApiRequestPager(api, request, GetItemsRequestHandler, viewModelScope, pageSize = 50)
-                }
-            }.init()
+        ): ApiRequestPager<*> {
+            val request = createGetItemsRequest(type, filter, sortAndDirection)
+            return ApiRequestPager(api, request, GetItemsRequestHandler, viewModelScope, pageSize = 50).init()
+        }
 
         fun libraryDisplayItemId(type: BaseItemKind): String {
             // Previous version used hardcoded keys before more types were supported
@@ -396,7 +379,6 @@ class FavoritesViewModel
                     BaseItemKind.EPISODE -> "episodes"
                     BaseItemKind.VIDEO -> "videos"
                     BaseItemKind.PLAYLIST -> "playlists"
-                    BaseItemKind.PERSON -> "people"
                     else -> type.serialName
                 }
             return "${NavDrawerItem.Favorites.id}_$typeKey"
@@ -638,26 +620,18 @@ class FavoritesViewModel
 
             override suspend fun positionOfLetter(letter: Char): Int? =
                 collectionStateFor(type)?.let { collectionState ->
-                    when (type) {
-                        BaseItemKind.PERSON -> {
-                            null
-                        }
-
-                        else -> {
-                            val request =
-                                createGetItemsRequest(
-                                    type,
-                                    collectionState.filter,
-                                    collectionState.sortAndDirection,
-                                ).copy(
-                                    enableUserData = false,
-                                    nameLessThan = letter.toString(),
-                                    limit = 0,
-                                    enableTotalRecordCount = true,
-                                )
-                            GetItemsRequestHandler.execute(api, request).content.totalRecordCount
-                        }
-                    }
+                    val request =
+                        createGetItemsRequest(
+                            type,
+                            collectionState.filter,
+                            collectionState.sortAndDirection,
+                        ).copy(
+                            enableUserData = false,
+                            nameLessThan = letter.toString(),
+                            limit = 0,
+                            enableTotalRecordCount = true,
+                        )
+                    GetItemsRequestHandler.execute(api, request).content.totalRecordCount
                 }
 
             override fun saveViewOptions(viewOptions: ViewOptions) {

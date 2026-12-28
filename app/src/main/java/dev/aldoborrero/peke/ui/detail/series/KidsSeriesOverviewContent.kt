@@ -60,7 +60,7 @@ import kotlin.time.Duration
  * A season's page for a kid (DetailsPekeTV): the series' poster, title, the season and episode chips, the overview,
  * "Play episode N" and the favourite, then the episodes as wide cards. The season chip opens the Seasons list
  * (KSeasonsPekeTV) instead of Wholphin's tab row. What each button and card does is the same as on
- * [SeriesOverviewContent]; the people rows, never shown to kids (004), aren't here.
+ * [SeriesOverviewContent].
  */
 @Composable
 fun KidsSeriesOverviewContent(

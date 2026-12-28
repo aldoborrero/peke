@@ -2,7 +2,6 @@ package dev.aldoborrero.peke.ui.search
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -12,14 +11,10 @@ import androidx.compose.ui.unit.dp
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.ui.AspectRatios
 import dev.aldoborrero.peke.ui.Cards
-import dev.aldoborrero.peke.ui.LocalImageUrlService
 import dev.aldoborrero.peke.ui.cards.BannerCardWithTitle
-import dev.aldoborrero.peke.ui.cards.PersonCard
 import dev.aldoborrero.peke.ui.cards.SeasonCard
-import dev.aldoborrero.peke.ui.cards.personRowCardWidth
 import dev.aldoborrero.peke.ui.cards.rememberImageUrl
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ImageType
 import java.time.OffsetDateTime
 
 @Composable
@@ -41,26 +36,6 @@ fun SearchPageCard(
                 onLongClick = onLongClick,
                 modifier = modifier.padding(horizontal = 8.dp),
                 cardHeight = Cards.heightEpisode,
-            )
-        }
-
-        BaseItemKind.PERSON -> {
-            val imageUrlService = LocalImageUrlService.current
-            val imageUrl =
-                remember(item) {
-                    imageUrlService.getItemImageUrl(
-                        item,
-                        ImageType.PRIMARY,
-                    )
-                }
-            PersonCard(
-                name = item?.name ?: "",
-                role = null,
-                imageUrl = imageUrl,
-                favorite = item?.favorite ?: false,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                modifier = modifier.width(personRowCardWidth),
             )
         }
 

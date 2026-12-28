@@ -36,7 +36,6 @@ import dev.aldoborrero.peke.util.ApiRequestPager
 import dev.aldoborrero.peke.util.GetGenresRequestHandler
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import dev.aldoborrero.peke.util.GetLiveTvChannelsRequestHandler
-import dev.aldoborrero.peke.util.GetPersonsHandler
 import dev.aldoborrero.peke.util.GetProgramsDtoHandler
 import dev.aldoborrero.peke.util.GetStudiosRequestHandler
 import dev.aldoborrero.peke.util.HomeRowLoadingState
@@ -71,7 +70,6 @@ import org.jellyfin.sdk.model.api.request.GetGenresRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
-import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import org.jellyfin.sdk.model.api.request.GetStudiosRequest
 import timber.log.Timber
 import java.io.File
@@ -1046,51 +1044,37 @@ class HomeSettingsService
                             ResStringProvider(formatTypeName(row.kind)),
                         )
                     val resultList =
-                        when (row.kind) {
-                            BaseItemKind.PERSON -> {
-                                val request =
-                                    GetPersonsRequest(
-                                        userId = userDto.id,
-                                        limit = limit,
-                                        fields = HomeItemFields,
-                                        isFavorite = true,
-                                        enableImages = true,
-                                        enableImageTypes = listOf(ImageType.PRIMARY),
-                                    )
-
-                                GetPersonsHandler.execute(api, request).toBaseItems()
-                            }
-
-                            else -> {
-                                val fields =
-                                    if (row.kind == BaseItemKind.BOX_SET) {
-                                        HomeItemFieldsBoxSets
-                                    } else {
-                                        HomeItemFields
-                                    }
-                                val request =
-                                    GetItemsRequest(
-                                        userId = userDto.id,
-                                        recursive = true,
-                                        limit = limit,
-                                        fields = fields,
-                                        includeItemTypes = listOf(row.kind),
-                                        isFavorite = true,
-                                    )
-                                if (usePaging) {
-                                    ApiRequestPager(
-                                        api,
-                                        request,
-                                        GetItemsRequestHandler,
-                                        scope,
-                                        useSeriesForPrimary = row.viewOptions.useSeries,
-                                    ).init()
+                        if (row.kind in KidsItemTypes.EXCLUDED) {
+                            emptyList()
+                        } else {
+                            val fields =
+                                if (row.kind == BaseItemKind.BOX_SET) {
+                                    HomeItemFieldsBoxSets
                                 } else {
-                                    // The row shows no total, so the server isn't asked to count
-                                    GetItemsRequestHandler
-                                        .execute(api, request.copy(enableTotalRecordCount = false, imageTypeLimit = 1))
-                                        .toBaseItems(row.viewOptions.useSeries)
+                                    HomeItemFields
                                 }
+                            val request =
+                                GetItemsRequest(
+                                    userId = userDto.id,
+                                    recursive = true,
+                                    limit = limit,
+                                    fields = fields,
+                                    includeItemTypes = listOf(row.kind),
+                                    isFavorite = true,
+                                )
+                            if (usePaging) {
+                                ApiRequestPager(
+                                    api,
+                                    request,
+                                    GetItemsRequestHandler,
+                                    scope,
+                                    useSeriesForPrimary = row.viewOptions.useSeries,
+                                ).init()
+                            } else {
+                                // The row shows no total, so the server isn't asked to count
+                                GetItemsRequestHandler
+                                    .execute(api, request.copy(enableTotalRecordCount = false, imageTypeLimit = 1))
+                                    .toBaseItems(row.viewOptions.useSeries)
                             }
                         }
                     resultList.let {

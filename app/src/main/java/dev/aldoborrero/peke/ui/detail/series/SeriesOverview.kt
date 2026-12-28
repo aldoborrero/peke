@@ -37,8 +37,6 @@ import dev.aldoborrero.peke.util.DataLoadingState
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.extensions.ticks
 import org.jellyfin.sdk.model.serializer.UUIDSerializer
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -81,8 +79,6 @@ fun SeriesOverview(
 ) {
     val firstItemFocusRequester = remember { FocusRequester() }
     val episodeRowFocusRequester = remember { FocusRequester() }
-    val castCrewRowFocusRequester = remember { FocusRequester() }
-    val guestStarRowFocusRequester = remember { FocusRequester() }
     val extrasRowFocusRequester = remember { FocusRequester() }
 
     val state by viewModel.state.collectAsState()
@@ -151,8 +147,6 @@ fun SeriesOverview(
             )
         }
 
-    // The cast rows are hidden where people are (kids), so the episode isn't read again for them
-    val showPeople = LocalInterfaceCustomization.current.allows(RestrictedFeature.PEOPLE)
     // Where there are no item menus (kids), only the version choice needs the media sources, for more than one version
     val showTracks = LocalInterfaceCustomization.current.allows(RestrictedFeature.ITEM_MENUS)
     LaunchedEffect(position, state.episodes) {
@@ -164,7 +158,6 @@ fun SeriesOverview(
         focusedEpisode?.let {
             val needsSources = showTracks || (it.data.mediaSourceCount ?: 0) > 1
             viewModel.lookUpChosenTracks(it.id, it, position.episodeRowIndex.takeIf { needsSources })
-            if (showPeople) viewModel.lookupPeopleInEpisode(it)
         }
     }
     val chosenStreams = state.chosenStreams
@@ -187,8 +180,6 @@ fun SeriesOverview(
             RequestOrRestoreFocus(
                 when (rowFocused) {
                     EPISODE_ROW -> episodeRowFocusRequester
-                    CAST_AND_CREW_ROW -> castCrewRowFocusRequester
-                    GUEST_STAR_ROW -> guestStarRowFocusRequester
                     EXTRAS_ROW -> extrasRowFocusRequester
                     else -> episodeRowFocusRequester
                 },
@@ -206,13 +197,10 @@ fun SeriesOverview(
                 seasons = state.seasons,
                 episodes = state.episodes,
                 chosenStreams = chosenStreams,
-                peopleInEpisode = state.peopleInEpisode.people,
                 seasonExtras = state.extras,
                 position = position,
                 firstItemFocusRequester = firstItemFocusRequester,
                 episodeRowFocusRequester = episodeRowFocusRequester,
-                castCrewRowFocusRequester = castCrewRowFocusRequester,
-                guestStarRowFocusRequester = guestStarRowFocusRequester,
                 extrasRowFocusRequester = extrasRowFocusRequester,
                 onChangeSeason = { index ->
                     if (index != position.seasonTabIndex) {
@@ -306,16 +294,6 @@ fun SeriesOverview(
                         viewModel.withEpisodeSources(position.episodeRowIndex, ep) { overviewDialog = ItemDetailsDialogInfo(it) }
                     }
                 },
-                personOnClick = {
-                    rowFocused =
-                        if (it.type == PersonKind.GUEST_STAR) GUEST_STAR_ROW else CAST_AND_CREW_ROW
-                    viewModel.navigateTo(
-                        Destination.MediaItem(
-                            it.id,
-                            BaseItemKind.PERSON,
-                        ),
-                    )
-                },
                 onClickExtra = { _, extra ->
                     rowFocused = EXTRAS_ROW
                     viewModel.navigateTo(extra.destination)
@@ -366,6 +344,4 @@ fun SeriesOverview(
 }
 
 private const val EPISODE_ROW = 0
-private const val CAST_AND_CREW_ROW = EPISODE_ROW + 1
-private const val GUEST_STAR_ROW = CAST_AND_CREW_ROW + 1
-private const val EXTRAS_ROW = GUEST_STAR_ROW + 1
+private const val EXTRAS_ROW = EPISODE_ROW + 1

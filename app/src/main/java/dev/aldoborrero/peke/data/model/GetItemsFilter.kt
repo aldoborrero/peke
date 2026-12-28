@@ -10,7 +10,6 @@ import kotlinx.serialization.UseSerializers
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.VideoType
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
-import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import org.jellyfin.sdk.model.serializer.UUIDSerializer
 import java.util.UUID
 
@@ -32,7 +31,7 @@ data class CollectionFolderFilter(
 )
 
 /**
- * A sort of simplified filter which can be [applyTo] a [GetItemsRequest] or [GetPersonsRequest] to add or remove filters
+ * A sort of simplified filter which can be [applyTo] a [GetItemsRequest] to add or remove filters
  */
 @Serializable
 data class GetItemsFilter(
@@ -48,7 +47,6 @@ data class GetItemsFilter(
     val videoTypes: List<FilterVideoType>? = null,
     val years: List<Int>? = null,
     val decades: List<Int>? = null,
-    val override: GetItemsFilterOverride = GetItemsFilterOverride.NONE,
 ) {
     /**
      * Returns how many of filters are actually being used in this [GetItemsFilter]
@@ -133,11 +131,6 @@ data class GetItemsFilter(
             },
     )
 
-    fun applyTo(req: GetPersonsRequest) =
-        req.copy(
-            isFavorite = favorite,
-        )
-
     /**
      * Merge another [GetItemsFilter] onto this one, replacing only unset values
      */
@@ -155,11 +148,5 @@ data class GetItemsFilter(
             videoTypes = videoTypes ?: filter.videoTypes,
             years = years ?: filter.years,
             decades = decades ?: filter.decades,
-            override = override,
         )
-}
-
-enum class GetItemsFilterOverride {
-    NONE,
-    PERSON,
 }

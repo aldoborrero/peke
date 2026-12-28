@@ -75,8 +75,6 @@ data class HomeRowPresets(
 
             BaseItemKind.PLAYLIST -> playlist
 
-            BaseItemKind.PERSON -> movieLibrary
-
             BaseItemKind.TV_CHANNEL,
             BaseItemKind.LIVE_TV_CHANNEL,
             BaseItemKind.PROGRAM,

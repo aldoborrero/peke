@@ -15,7 +15,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +39,6 @@ import androidx.tv.material3.MaterialTheme
 import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.ExtrasItem
 import dev.aldoborrero.peke.data.model.BaseItem
-import dev.aldoborrero.peke.data.model.Person
 import dev.aldoborrero.peke.data.model.studioNames
 import dev.aldoborrero.peke.kids.LocalKidsMode
 import dev.aldoborrero.peke.kids.isActive
@@ -56,7 +54,6 @@ import dev.aldoborrero.peke.ui.Cards
 import dev.aldoborrero.peke.ui.RequestOrRestoreFocus
 import dev.aldoborrero.peke.ui.cards.ExtrasRow
 import dev.aldoborrero.peke.ui.cards.ItemRow
-import dev.aldoborrero.peke.ui.cards.PersonRow
 import dev.aldoborrero.peke.ui.cards.SeasonCard
 import dev.aldoborrero.peke.ui.components.ConfirmDialog
 import dev.aldoborrero.peke.ui.components.ContextMenu
@@ -71,7 +68,6 @@ import dev.aldoborrero.peke.ui.components.HeaderUtils
 import dev.aldoborrero.peke.ui.components.LoadingPage
 import dev.aldoborrero.peke.ui.components.Optional
 import dev.aldoborrero.peke.ui.components.OverviewText
-import dev.aldoborrero.peke.ui.components.PersonContextActions
 import dev.aldoborrero.peke.ui.components.QuickDetails
 import dev.aldoborrero.peke.ui.components.TitleOrLogo
 import dev.aldoborrero.peke.ui.data.AddPlaylistViewModel
@@ -84,12 +80,9 @@ import dev.aldoborrero.peke.ui.rememberInt
 import dev.aldoborrero.peke.ui.theme.LocalPekeColors
 import dev.aldoborrero.peke.ui.theme.PekeIcon
 import dev.aldoborrero.peke.ui.theme.cpx
-import dev.aldoborrero.peke.ui.util.LocalInterfaceCustomization
-import dev.aldoborrero.peke.ui.util.RestrictedFeature
 import dev.aldoborrero.peke.util.DataLoadingState
 import dev.aldoborrero.peke.util.ExceptionHandler
 import kotlinx.coroutines.launch
-import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.serializer.toUUID
 import java.util.UUID
@@ -157,10 +150,6 @@ fun SeriesDetails(
             )
         }
 
-    // The cast row is hidden where people are (kids), and then they aren't read
-    val showPeople = LocalInterfaceCustomization.current.allows(RestrictedFeature.PEOPLE)
-    LaunchedEffect(showPeople) { viewModel.setPeopleShown(showPeople) }
-
     LifecycleResumeEffect(destination.itemId) {
         viewModel.refresh()
 
@@ -191,7 +180,6 @@ fun SeriesDetails(
                 series = series,
                 seasons = state.seasons,
                 extras = state.extras,
-                people = state.people,
                 similar = state.similar,
                 played = played,
                 favorite = series.data.userData?.isFavorite ?: false,
@@ -199,14 +187,6 @@ fun SeriesDetails(
                 modifier = modifier,
                 onClickItem = { index, item ->
                     viewModel.navigateTo(item.destination())
-                },
-                onClickPerson = {
-                    viewModel.navigateTo(
-                        Destination.MediaItem(
-                            it.id,
-                            BaseItemKind.PERSON,
-                        ),
-                    )
                 },
                 onLongClickItem = { index, season ->
                     showContextMenu =
@@ -303,8 +283,7 @@ fun SeriesDetails(
 
 private const val HEADER_ROW = 0
 private const val SEASONS_ROW = HEADER_ROW + 1
-private const val PEOPLE_ROW = SEASONS_ROW + 1
-private const val EXTRAS_ROW = PEOPLE_ROW + 1
+private const val EXTRAS_ROW = SEASONS_ROW + 1
 private const val SIMILAR_ROW = EXTRAS_ROW + 1
 
 @Composable
@@ -314,12 +293,10 @@ fun SeriesDetailsContent(
     seasons: List<BaseItem?>,
     similar: List<BaseItem>,
     extras: List<ExtrasItem>,
-    people: List<Person>,
     played: Boolean,
     favorite: Boolean,
     canDelete: Boolean,
     onClickItem: (Int, BaseItem) -> Unit,
-    onClickPerson: (Person) -> Unit,
     onLongClickItem: (Int, BaseItem) -> Unit,
     overviewOnClick: () -> Unit,
     playOnClick: (Boolean) -> Unit,
@@ -340,7 +317,6 @@ fun SeriesDetailsContent(
     RequestOrRestoreFocus(focusRequesters.getOrNull(position))
 
     val kids = LocalKidsMode.current.isActive
-    val showPeople = LocalInterfaceCustomization.current.allows(RestrictedFeature.PEOPLE)
     Box(
         modifier = modifier,
     ) {
@@ -547,35 +523,6 @@ fun SeriesDetailsContent(
                             }
                         },
                     )
-                }
-                if (showPeople && people.isNotEmpty()) {
-                    item {
-                        PersonRow(
-                            people = people,
-                            onClick = {
-                                position = PEOPLE_ROW
-                                onClickPerson.invoke(it)
-                            },
-                            onLongClick = { index, person ->
-                                position = PEOPLE_ROW
-                                onShowContextMenu.invoke(
-                                    ContextMenu.ForPerson(
-                                        fromLongClick = true,
-                                        person = person,
-                                        actions =
-                                            PersonContextActions(
-                                                navigateTo = actions.navigateTo,
-                                                onClickFavorite = actions.onClickFavorite,
-                                            ),
-                                    ),
-                                )
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequesters[PEOPLE_ROW]),
-                        )
-                    }
                 }
                 if (extras.isNotEmpty()) {
                     item {

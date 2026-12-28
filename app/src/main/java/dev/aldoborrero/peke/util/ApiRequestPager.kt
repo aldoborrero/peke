@@ -13,7 +13,6 @@ import org.jellyfin.sdk.api.client.Response
 import org.jellyfin.sdk.api.client.extensions.genresApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
-import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.api.client.extensions.playlistsApi
 import org.jellyfin.sdk.api.client.extensions.studiosApi
 import org.jellyfin.sdk.api.client.extensions.suggestionsApi
@@ -27,7 +26,6 @@ import org.jellyfin.sdk.model.api.request.GetGenresRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest
-import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import org.jellyfin.sdk.model.api.request.GetPlaylistItemsRequest
 import org.jellyfin.sdk.model.api.request.GetResumeItemsRequest
 import org.jellyfin.sdk.model.api.request.GetStudiosRequest
@@ -303,25 +301,6 @@ object GetProgramsDtoHandler : RequestHandler<GetProgramsDto> {
 }
 
 @Serializable
-object GetPersonsHandler : RequestHandler<GetPersonsRequest> {
-    override fun prepare(
-        request: GetPersonsRequest,
-        startIndex: Int,
-        limit: Int,
-        enableTotalRecordCount: Boolean,
-    ): GetPersonsRequest =
-        request.copy(
-//                startIndex = startIndex,
-            limit = limit,
-        )
-
-    override suspend fun execute(
-        api: ApiClient,
-        request: GetPersonsRequest,
-    ): Response<BaseItemDtoQueryResult> = api.personsApi.getPersons((request))
-}
-
-@Serializable
 object GetStudiosRequestHandler : RequestHandler<GetStudiosRequest> {
     override fun prepare(
         request: GetStudiosRequest,
@@ -372,7 +351,6 @@ val requestSerializersModule =
             subclass(GetPlaylistItemsRequest::class)
             subclass(GetGenresRequest::class)
             subclass(GetProgramsDto::class)
-            subclass(GetPersonsRequest::class)
             subclass(GetStudiosRequest::class)
             subclass(GetLiveTvChannelsRequest::class)
         }
