@@ -48,7 +48,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -236,16 +235,6 @@ class SearchViewModel
                                         enableTotalRecordCount = false,
                                     )
                                 api.itemsApi.getItems(request).toBaseItems(api, false)
-                            }
-
-                            BaseItemKind.MUSIC_ARTIST -> {
-                                api.artistsApi
-                                    .getArtists(
-                                        searchTerm = query,
-                                        fields = resultFields,
-                                        limit = SEARCH_LIMIT,
-                                        enableTotalRecordCount = false,
-                                    ).toBaseItems(api, false)
                             }
 
                             BaseItemKind.PERSON -> {

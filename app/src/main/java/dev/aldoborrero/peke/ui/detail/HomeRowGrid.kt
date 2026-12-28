@@ -31,7 +31,6 @@ import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.HomeSettingsService
 import dev.aldoborrero.peke.services.MediaManagementService
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
@@ -79,7 +78,6 @@ class HomeRowGridViewModel
         private val backdropService: BackdropService,
         private val navigationManager: NavigationManager,
         private val mediaManagementService: MediaManagementService,
-        private val musicService: MusicService,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
         @Assisted private val title: StringProvider,

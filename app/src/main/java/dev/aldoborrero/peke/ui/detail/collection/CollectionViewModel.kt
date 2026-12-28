@@ -23,7 +23,6 @@ import dev.aldoborrero.peke.services.FilterOptionCache
 import dev.aldoborrero.peke.services.ImageUrlService
 import dev.aldoborrero.peke.services.KeyValueService
 import dev.aldoborrero.peke.services.MediaManagementService
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.UserPreferencesService
@@ -32,7 +31,6 @@ import dev.aldoborrero.peke.ui.SlimItemFields
 import dev.aldoborrero.peke.ui.collectLatestIn
 import dev.aldoborrero.peke.ui.data.RowColumn
 import dev.aldoborrero.peke.ui.data.SortAndDirection
-import dev.aldoborrero.peke.ui.detail.music.addToQueue
 import dev.aldoborrero.peke.ui.formatTypeName
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
@@ -87,7 +85,6 @@ class CollectionViewModel
         private val keyValueService: KeyValueService,
         private val libraryDisplayInfoDao: LibraryDisplayInfoDao,
         private val imageUrlService: ImageUrlService,
-        private val musicService: MusicService,
         val serverReportService: ServerReportService,
         private val filterOptionCache: FilterOptionCache,
         @Assisted private val itemId: UUID,
@@ -480,11 +477,6 @@ class CollectionViewModel
             }
         }
 
-        fun addToQueue(
-            item: BaseItem,
-            index: Int,
-        ) = addToQueue(api, musicService, item, index)
-
         companion object {
             val typesInCollection =
                 listOf(
@@ -493,8 +485,6 @@ class CollectionViewModel
                     BaseItemKind.EPISODE,
                     BaseItemKind.VIDEO,
                     BaseItemKind.BOX_SET,
-                    BaseItemKind.MUSIC_ARTIST,
-                    BaseItemKind.MUSIC_ALBUM,
                     BaseItemKind.MUSIC_VIDEO,
                 )
 

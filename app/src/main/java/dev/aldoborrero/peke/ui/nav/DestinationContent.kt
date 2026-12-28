@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Text
+import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.filter.DefaultForGenresFilterOptions
 import dev.aldoborrero.peke.data.filter.DefaultForStudiosFilterOptions
 import dev.aldoborrero.peke.kids.LocalKidsMode
@@ -24,8 +26,6 @@ import dev.aldoborrero.peke.ui.data.MovieSortOptions
 import dev.aldoborrero.peke.ui.data.rememberSortOptions
 import dev.aldoborrero.peke.ui.detail.CollectionFolderGeneric
 import dev.aldoborrero.peke.ui.detail.CollectionFolderMovie
-import dev.aldoborrero.peke.ui.detail.CollectionFolderMusic
-import dev.aldoborrero.peke.ui.detail.CollectionFolderPhotoAlbum
 import dev.aldoborrero.peke.ui.detail.CollectionFolderPlaylist
 import dev.aldoborrero.peke.ui.detail.CollectionFolderTv
 import dev.aldoborrero.peke.ui.detail.DebugPage
@@ -37,10 +37,6 @@ import dev.aldoborrero.peke.ui.detail.collection.CollectionDetails
 import dev.aldoborrero.peke.ui.detail.episode.EpisodeDetails
 import dev.aldoborrero.peke.ui.detail.livetv.TvGuideGrid
 import dev.aldoborrero.peke.ui.detail.movie.MovieDetails
-import dev.aldoborrero.peke.ui.detail.music.AlbumDetailsPage
-import dev.aldoborrero.peke.ui.detail.music.ArtistDetailsPage
-import dev.aldoborrero.peke.ui.detail.music.NowPlayingPage
-import dev.aldoborrero.peke.ui.detail.music.SongDetailsPage
 import dev.aldoborrero.peke.ui.detail.series.SeriesDetails
 import dev.aldoborrero.peke.ui.detail.series.SeriesOverview
 import dev.aldoborrero.peke.ui.main.HomePage
@@ -51,7 +47,6 @@ import dev.aldoborrero.peke.ui.preferences.PreferencesPage
 import dev.aldoborrero.peke.ui.preferences.subtitle.SubtitleStylePage
 import dev.aldoborrero.peke.ui.preferences.user.UserProfilePreferencesPage
 import dev.aldoborrero.peke.ui.search.SearchPage
-import dev.aldoborrero.peke.ui.slideshow.SlideshowPage
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import timber.log.Timber
@@ -275,44 +270,6 @@ internal fun DestinationPage(
                     )
                 }
 
-                BaseItemKind.PHOTO_ALBUM -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    CollectionFolderPhotoAlbum(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        recursive = false,
-                        modifier = modifier,
-                    )
-                }
-
-                BaseItemKind.MUSIC_ALBUM -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    AlbumDetailsPage(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        initialSongId = destination.initialSongId,
-                        modifier = modifier,
-                    )
-                }
-
-                BaseItemKind.MUSIC_ARTIST -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    ArtistDetailsPage(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        modifier = modifier,
-                    )
-                }
-
-                BaseItemKind.AUDIO -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    SongDetailsPage(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        modifier = modifier,
-                    )
-                }
-
                 else -> {
                     Timber.w("Unsupported item type: ${destination.type}")
                     Text("Unsupported item type: ${destination.type}", modifier)
@@ -358,22 +315,12 @@ internal fun DestinationPage(
             )
         }
 
-        is Destination.Slideshow -> {
-            SlideshowPage(
-                slideshow = destination,
-            )
-        }
-
         Destination.Favorites -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             FavoritesPage(
                 preferences = preferences,
                 modifier = modifier,
             )
-        }
-
-        Destination.NowPlaying -> {
-            NowPlayingPage(modifier)
         }
 
         Destination.UpdateApp -> {
@@ -454,25 +401,11 @@ fun CollectionFolder(
             )
         }
 
-        CollectionType.MUSIC -> {
-            CollectionFolderMusic(
-                preferences,
-                destination,
-                modifier,
-            )
+        CollectionType.MUSIC, CollectionType.PHOTOS -> {
+            Text(stringResource(R.string.kids_not_available), modifier)
         }
 
         CollectionType.HOMEVIDEOS,
-        CollectionType.PHOTOS,
-        -> {
-            CollectionFolderPhotoAlbum(
-                preferences = preferences,
-                itemId = destination.itemId,
-                recursive = recursiveOverride ?: false,
-                modifier = modifier,
-            )
-        }
-
         CollectionType.MUSICVIDEOS,
         CollectionType.BOOKS,
         -> {

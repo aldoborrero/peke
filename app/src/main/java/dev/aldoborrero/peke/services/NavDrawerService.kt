@@ -7,7 +7,6 @@ import dev.aldoborrero.peke.data.model.JellyfinUser
 import dev.aldoborrero.peke.data.model.ServerUserConfig
 import dev.aldoborrero.peke.services.hilt.DefaultCoroutineScope
 import dev.aldoborrero.peke.ui.collectLatestIn
-import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.main.settings.Library
 import dev.aldoborrero.peke.ui.nav.Destination
 import dev.aldoborrero.peke.ui.nav.NavDrawerItem
@@ -20,10 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.api.client.ApiClient
@@ -36,7 +33,6 @@ import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.hours
 
 /**
  * Gets the items to show in the nav drawer
@@ -49,7 +45,6 @@ class NavDrawerService
         @param:DefaultCoroutineScope private val coroutineScope: CoroutineScope,
         private val api: ApiClient,
         private val serverRepository: ServerRepository,
-        private val musicService: MusicService,
     ) {
         private val _state = MutableStateFlow(NavDrawerItemState())
 
@@ -82,42 +77,6 @@ class NavDrawerService
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error updating nav drawer")
                     showToast(context, "Error fetching user's views")
-                }
-            }
-
-            // Handle when music is actively playing or not
-            coroutineScope.launchDefault {
-                musicService.state.collectLatest { music ->
-                    Timber.v("MusicService updated")
-                    when (music.status) {
-                        NowPlayingStatus.PLAYING -> {
-                            _state.update {
-                                it.copy(
-                                    nowPlayingEnabled = true,
-                                    nowPlayingTitle = music.currentItemTitle,
-                                )
-                            }
-                        }
-
-                        NowPlayingStatus.IDLE -> {
-                            _state.update {
-                                it.copy(
-                                    nowPlayingEnabled = false,
-                                    nowPlayingTitle = null,
-                                )
-                            }
-                        }
-
-                        NowPlayingStatus.PAUSED -> {
-                            delay(2.hours)
-                            _state.update {
-                                it.copy(
-                                    nowPlayingEnabled = false,
-                                    nowPlayingTitle = null,
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -229,8 +188,6 @@ class NavDrawerService
 
 data class NavDrawerItemState(
     val items: List<NavDrawerItem> = emptyList(),
-    val nowPlayingEnabled: Boolean = false,
-    val nowPlayingTitle: String? = null,
     val allLibraries: List<Library> = emptyList(),
 )
 

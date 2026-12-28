@@ -28,8 +28,6 @@ data class HomeRowPresets(
     val movieLibrary: HomeRowViewOptions,
     val tvLibrary: HomeRowViewOptions,
     val videoLibrary: HomeRowViewOptions,
-    val photoLibrary: HomeRowViewOptions,
-    val musicLibrary: HomeRowViewOptions,
     val playlist: HomeRowViewOptions,
     val liveTv: HomeRowViewOptions,
     val genreSize: Int,
@@ -48,12 +46,10 @@ data class HomeRowPresets(
 
             CollectionType.BOXSETS -> movieLibrary
 
-            CollectionType.PHOTOS -> photoLibrary
-
             CollectionType.LIVETV -> liveTv
 
-            CollectionType.MUSIC -> musicLibrary
-
+            CollectionType.PHOTOS,
+            CollectionType.MUSIC,
             CollectionType.UNKNOWN,
             CollectionType.BOOKS,
             CollectionType.PLAYLISTS,
@@ -75,18 +71,11 @@ data class HomeRowPresets(
 
             BaseItemKind.VIDEO,
             BaseItemKind.MUSIC_VIDEO,
-            BaseItemKind.PHOTO,
-            BaseItemKind.PHOTO_ALBUM,
             -> videoLibrary
 
             BaseItemKind.PLAYLIST -> playlist
 
             BaseItemKind.PERSON -> movieLibrary
-
-            BaseItemKind.MUSIC_ARTIST,
-            BaseItemKind.MUSIC_ALBUM,
-            BaseItemKind.AUDIO,
-            -> musicLibrary
 
             BaseItemKind.TV_CHANNEL,
             BaseItemKind.LIVE_TV_CHANNEL,
@@ -112,15 +101,6 @@ data class HomeRowPresets(
                 videoLibrary =
                     HomeRowViewOptions(
                         aspectRatio = AspectRatio.WIDE,
-                    ),
-                photoLibrary =
-                    HomeRowViewOptions(
-                        aspectRatio = AspectRatio.WIDE,
-                        contentScale = PrefContentScale.CROP,
-                    ),
-                musicLibrary =
-                    HomeRowViewOptions(
-                        aspectRatio = AspectRatio.SQUARE,
                     ),
                 playlist =
                     HomeRowViewOptions(
@@ -152,17 +132,6 @@ data class HomeRowPresets(
                     HomeRowViewOptions(
                         heightDp = epHeight,
                         aspectRatio = AspectRatio.WIDE,
-                    ),
-                photoLibrary =
-                    HomeRowViewOptions(
-                        heightDp = epHeight,
-                        aspectRatio = AspectRatio.WIDE,
-                        contentScale = PrefContentScale.CROP,
-                    ),
-                musicLibrary =
-                    HomeRowViewOptions(
-                        heightDp = epHeight,
-                        aspectRatio = AspectRatio.SQUARE,
                     ),
                 playlist =
                     HomeRowViewOptions(
@@ -201,17 +170,6 @@ data class HomeRowPresets(
                         heightDp = epHeight,
                         aspectRatio = AspectRatio.WIDE,
                     ),
-                photoLibrary =
-                    HomeRowViewOptions(
-                        heightDp = epHeight,
-                        aspectRatio = AspectRatio.WIDE,
-                        contentScale = PrefContentScale.CROP,
-                    ),
-                musicLibrary =
-                    HomeRowViewOptions(
-                        heightDp = epHeight,
-                        aspectRatio = AspectRatio.SQUARE,
-                    ),
                 playlist =
                     HomeRowViewOptions(
                         heightDp = epHeight,
@@ -249,17 +207,6 @@ data class HomeRowPresets(
                     HomeRowViewOptions(
                         heightDp = epHeight,
                         aspectRatio = AspectRatio.WIDE,
-                    ),
-                photoLibrary =
-                    HomeRowViewOptions(
-                        heightDp = epHeight,
-                        aspectRatio = AspectRatio.WIDE,
-                        contentScale = PrefContentScale.CROP,
-                    ),
-                musicLibrary =
-                    HomeRowViewOptions(
-                        heightDp = epHeight,
-                        aspectRatio = AspectRatio.SQUARE,
                     ),
                 playlist =
                     HomeRowViewOptions(

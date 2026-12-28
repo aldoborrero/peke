@@ -30,7 +30,6 @@ import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.MediaManagementService
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.SuggestionService
@@ -43,7 +42,6 @@ import dev.aldoborrero.peke.ui.data.ItemDetailsDialog
 import dev.aldoborrero.peke.ui.data.ItemDetailsDialogInfo
 import dev.aldoborrero.peke.ui.data.RowColumn
 import dev.aldoborrero.peke.ui.detail.PlaylistDialog
-import dev.aldoborrero.peke.ui.detail.music.addToQueue
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.main.HomePageContent
@@ -79,7 +77,6 @@ class RecommendedViewModel
         val navigationManager: NavigationManager,
         private val userPreferencesService: UserPreferencesService,
         private val favoriteWatchManager: FavoriteWatchManager,
-        private val musicService: MusicService,
         private val backdropService: BackdropService,
         private val mediaManagementService: MediaManagementService,
         private val suggestionService: SuggestionService,
@@ -292,11 +289,6 @@ class RecommendedViewModel
             item: BaseItem,
             appPreferences: AppPreferences,
         ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-        fun addToQueue(
-            item: BaseItem,
-            index: Int,
-        ) = addToQueue(api, musicService, item, index)
 
         fun onClickViewMore(
             position: RowColumn,

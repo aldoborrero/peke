@@ -44,21 +44,6 @@ fun SearchPageCard(
             )
         }
 
-        BaseItemKind.MUSIC_ALBUM,
-        BaseItemKind.MUSIC_ARTIST,
-        BaseItemKind.AUDIO,
-        -> {
-            SeasonCard(
-                item = item,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                imageHeight = Cards.heightEpisode,
-                aspectRatio = AspectRatios.SQUARE,
-                showImageOverlay = true,
-                modifier = modifier,
-            )
-        }
-
         BaseItemKind.PERSON -> {
             val imageUrlService = LocalImageUrlService.current
             val imageUrl =

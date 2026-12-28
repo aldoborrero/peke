@@ -10,9 +10,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.kids.setup.TvSetupRepository
 import dev.aldoborrero.peke.kids.setup.isCurrentKid
+import dev.aldoborrero.peke.preferences.ScreensaverPreference
 import dev.aldoborrero.peke.services.hilt.DefaultCoroutineScope
 import dev.aldoborrero.peke.ui.components.ScreensaverItem
-import dev.aldoborrero.peke.ui.formatDate
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.util.ApiRequestPager
 import dev.aldoborrero.peke.util.ExceptionHandler
@@ -34,8 +34,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
@@ -241,20 +239,8 @@ class ScreensaverService
                             val item = pager.getBlocking(index)
                             Timber.v("Next index=%s, item=%s", index, item?.id)
                             if (item != null) {
-                                val backdropUrl =
-                                    if (item.type == BaseItemKind.PHOTO) {
-                                        api.libraryApi.getDownloadUrl(item.id)
-                                    } else {
-                                        imageUrlService.getItemImageUrl(item, ImageType.BACKDROP)
-                                    }
-                                val title =
-                                    if (item.type == BaseItemKind.PHOTO) {
-                                        item.data.premiereDate?.let {
-                                            formatDate(it.toLocalDate())
-                                        }
-                                    } else {
-                                        item.title
-                                    }
+                                val backdropUrl = imageUrlService.getItemImageUrl(item, ImageType.BACKDROP)
+                                val title = item.title
                                 val logoUrl = imageUrlService.getItemImageUrl(item, ImageType.LOGO)
                                 if (backdropUrl != null) {
                                     context.imageLoader
@@ -304,12 +290,12 @@ class ScreensaverService
                     .appPreferences
                     .interfacePreferences.screensaverPreference
             val maxAge = prefs.maxAgeFilter.takeIf { it >= 0 }
-            val itemTypes = prefs.itemTypesList.map { BaseItemKind.fromName(it) }
+            val itemTypes = ScreensaverPreference.videoTypesFor(prefs.itemTypesList)
             val request =
                 GetItemsRequest(
                     recursive = true,
                     includeItemTypes = itemTypes,
-                    imageTypes = if (BaseItemKind.PHOTO in itemTypes) null else listOf(ImageType.BACKDROP),
+                    imageTypes = listOf(ImageType.BACKDROP),
                     sortBy = listOf(ItemSortBy.RANDOM),
                     maxOfficialRating = maxAge?.toString(),
                     hasParentalRating = maxAge?.let { true },

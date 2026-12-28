@@ -199,18 +199,6 @@ message AdvancedPreferences {
   int64 image_disk_cache_size_bytes = 1;
 }
 
-message PhotoPreferences{
-  int64 slideshow_duration = 1;
-  bool slideshow_play_videos = 2;
-}
-
-message MusicPreferences {
-  bool show_lyrics = 1;
-  bool show_visualizer = 2;
-  bool show_album_Art = 3;
-  bool show_backdrop = 4;
-}
-
 enum HdrOverrideMode{
   HDR_OVERRIDE_AUTO = 0;
   HDR_OVERRIDE_ENABLE = 1;
@@ -235,7 +223,7 @@ message AppPreferences {
   bool debug_logging = 9;
   AdvancedPreferences advanced_preferences = 10;
   bool sign_in_automatically = 11;
-  PhotoPreferences photo_preferences = 12;
-  MusicPreferences music_preferences = 13;
+  reserved 12, 13;
+  reserved "photo_preferences", "music_preferences";
   ExperimentalPreferences experimental_preferences = 14;
 }

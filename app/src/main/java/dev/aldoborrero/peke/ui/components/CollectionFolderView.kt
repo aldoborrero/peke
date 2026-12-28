@@ -54,7 +54,6 @@ import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.FilterOptionCache
 import dev.aldoborrero.peke.services.MediaManagementService
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
@@ -62,7 +61,6 @@ import dev.aldoborrero.peke.services.UserPreferencesService
 import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.SlimItemFields
 import dev.aldoborrero.peke.ui.data.SortAndDirection
-import dev.aldoborrero.peke.ui.detail.music.addToQueue
 import dev.aldoborrero.peke.ui.equalsNotNull
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
@@ -75,7 +73,6 @@ import dev.aldoborrero.peke.util.ApiRequestPager
 import dev.aldoborrero.peke.util.BlockingList
 import dev.aldoborrero.peke.util.DataLoadingState
 import dev.aldoborrero.peke.util.ExceptionHandler
-import dev.aldoborrero.peke.util.GetArtistsHandler
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import dev.aldoborrero.peke.util.GetPersonsHandler
 import dev.aldoborrero.peke.util.LoadingState
@@ -98,7 +95,6 @@ import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
-import org.jellyfin.sdk.model.api.request.GetArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -120,7 +116,6 @@ class CollectionFolderViewModel
         private val navigationManager: NavigationManager,
         private val userPreferencesService: UserPreferencesService,
         private val mediaManagementService: MediaManagementService,
-        private val musicService: MusicService,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
         private val filterOptionCache: FilterOptionCache,
@@ -427,32 +422,7 @@ class CollectionFolderViewModel
                         )
                     newPager
                 }
-
-                GetItemsFilterOverride.ARTIST -> {
-                    ApiRequestPager(
-                        api,
-                        createGetArtistsRequest(filter),
-                        GetArtistsHandler,
-                        viewModelScope,
-                        useSeriesForPrimary = useSeriesForPrimary,
-                    )
-                }
             }
-
-        /**
-         * Shared with [positionOfLetter] so that the alphabet jump counts the same artists that are
-         * actually paged through
-         */
-        private fun createGetArtistsRequest(filter: GetItemsFilter): GetArtistsRequest {
-            val item = state.value.item.successValue
-            return filter.applyTo(
-                GetArtistsRequest(
-                    parentId = item?.id,
-                    enableImageTypes = listOf(ImageType.PRIMARY, ImageType.THUMB),
-                    fields = SlimItemFields,
-                ),
-            )
-        }
 
         private fun createGetItemsRequest(
             sortAndDirection: SortAndDirection,
@@ -525,21 +495,6 @@ class CollectionFolderViewModel
             withContext(PekeDispatchers.IO) {
                 val filter = state.value.filter
                 when (filter.override) {
-                    GetItemsFilterOverride.ARTIST -> {
-                        GetArtistsHandler.countMatching(
-                            api = api,
-                            request =
-                                createGetArtistsRequest(filter).copy(
-                                    enableImageTypes = null,
-                                    fields = null,
-                                    nameLessThan = letter.toString(),
-                                    limit = 0,
-                                    enableTotalRecordCount = true,
-                                    enableUserData = false,
-                                ),
-                        )
-                    }
-
                     // GetPersonsRequest has no nameLessThan or startIndex, so /Persons cannot be
                     // counted up to a letter at all
                     GetItemsFilterOverride.PERSON -> {
@@ -618,11 +573,6 @@ class CollectionFolderViewModel
             item: BaseItem,
             appPreferences: AppPreferences,
         ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-        fun addToQueue(
-            item: BaseItem,
-            index: Int,
-        ) = addToQueue(api, musicService, item, index)
 
         override fun sendReportFor(itemId: UUID) = serverReportService.sendMediaReportFor(itemId)
 
@@ -855,25 +805,14 @@ fun CollectionFolderViewContent(
                     actions.onClickPlayAll ?: { shuffle ->
                         itemId.toUUIDOrNull()?.let {
                             val destination =
-                                if (state.item.successValue?.type == BaseItemKind.PHOTO_ALBUM) {
-                                    Destination.Slideshow(
-                                        parentId = it,
-                                        index = 0,
-                                        filter = CollectionFolderFilter(filter = state.filter),
-                                        sortAndDirection = state.sortAndDirection,
-                                        recursive = true,
-                                        startSlideshow = true,
-                                    )
-                                } else {
-                                    Destination.PlaybackList(
-                                        itemId = it,
-                                        startIndex = 0,
-                                        shuffle = shuffle,
-                                        recursive = recursive,
-                                        sortAndDirection = state.sortAndDirection,
-                                        filter = state.filter,
-                                    )
-                                }
+                                Destination.PlaybackList(
+                                    itemId = it,
+                                    startIndex = 0,
+                                    shuffle = shuffle,
+                                    recursive = recursive,
+                                    sortAndDirection = state.sortAndDirection,
+                                    filter = state.filter,
+                                )
                             viewActions.navigateTo(destination)
                         }
                         Unit
@@ -881,16 +820,7 @@ fun CollectionFolderViewContent(
                 onClickPlayRemoteButton =
                     actions.onClickPlayRemoteButton ?: { index, item ->
                         val destination =
-                            if (item.type == BaseItemKind.PHOTO_ALBUM) {
-                                Destination.Slideshow(
-                                    parentId = item.id,
-                                    index = index,
-                                    filter = CollectionFolderFilter(filter = state.filter),
-                                    sortAndDirection = state.sortAndDirection,
-                                    recursive = true,
-                                    startSlideshow = true,
-                                )
-                            } else if (kidsMode) {
+                            if (kidsMode) {
                                 kidsPlayKeyDestination(item)
                             } else {
                                 Destination.Playback(item)

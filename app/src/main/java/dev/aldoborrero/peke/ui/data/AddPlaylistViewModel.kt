@@ -7,17 +7,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.R
-import dev.aldoborrero.peke.data.model.BaseItem
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.PlaylistCreator
 import dev.aldoborrero.peke.ui.detail.PlaylistLoadingState
-import dev.aldoborrero.peke.ui.detail.music.addToQueue
-import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.showToast
 import dev.aldoborrero.peke.util.ExceptionHandler
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.jellyfin.sdk.api.client.ApiClient
 import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
@@ -31,9 +26,7 @@ class AddPlaylistViewModel
     @Inject
     constructor(
         @param:ApplicationContext private val context: Context,
-        private val api: ApiClient,
         private val playlistCreator: PlaylistCreator,
-        private val musicService: MusicService,
     ) : ViewModel() {
         val playlistState = MutableStateFlow<PlaylistLoadingState>(PlaylistLoadingState.Pending)
 
@@ -41,7 +34,7 @@ class AddPlaylistViewModel
             viewModelScope.launchIO {
                 this@AddPlaylistViewModel.playlistState.value = PlaylistLoadingState.Loading
                 try {
-                    val playlists = playlistCreator.getServerPlaylists(query, null)
+                    val playlists = playlistCreator.getServerPlaylists(query)
                     this@AddPlaylistViewModel.playlistState.value =
                         PlaylistLoadingState.Success(playlists, query)
                 } catch (ex: Exception) {
@@ -76,12 +69,6 @@ class AddPlaylistViewModel
                 } else {
                     showToast(context, context.getString(R.string.success), Toast.LENGTH_SHORT)
                 }
-            }
-        }
-
-        fun addToQueue(item: BaseItem) {
-            viewModelScope.launchDefault {
-                addToQueue(api, musicService, item, -1)
             }
         }
     }

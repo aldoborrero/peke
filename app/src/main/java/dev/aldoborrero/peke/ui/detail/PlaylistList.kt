@@ -89,16 +89,8 @@ fun PlaylistList(
                     )
                 },
                 supportingContent = {
-                    val id =
-                        when (playlist.mediaType) {
-                            MediaType.UNKNOWN -> R.string.unknown
-                            MediaType.VIDEO -> R.string.video
-                            MediaType.AUDIO -> R.string.audio
-                            MediaType.PHOTO -> R.string.photos
-                            MediaType.BOOK -> R.string.unknown
-                        }
                     Text(
-                        text = stringResource(id),
+                        text = stringResource(if (playlist.mediaType == MediaType.VIDEO) R.string.video else R.string.unknown),
                     )
                 },
                 trailingContent = {

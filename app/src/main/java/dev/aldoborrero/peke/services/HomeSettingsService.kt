@@ -33,7 +33,6 @@ import dev.aldoborrero.peke.ui.util.ResStringProvider
 import dev.aldoborrero.peke.ui.util.StringProvider
 import dev.aldoborrero.peke.ui.util.StringStringProvider
 import dev.aldoborrero.peke.util.ApiRequestPager
-import dev.aldoborrero.peke.util.GetArtistsHandler
 import dev.aldoborrero.peke.util.GetGenresRequestHandler
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import dev.aldoborrero.peke.util.GetLiveTvChannelsRequestHandler
@@ -68,8 +67,6 @@ import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
-import org.jellyfin.sdk.model.api.UserDto
-import org.jellyfin.sdk.model.api.request.GetArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetGenresRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
@@ -1062,29 +1059,6 @@ class HomeSettingsService
                                     )
 
                                 GetPersonsHandler.execute(api, request).toBaseItems()
-                            }
-
-                            BaseItemKind.MUSIC_ARTIST -> {
-                                val request =
-                                    GetArtistsRequest(
-                                        userId = userDto.id,
-                                        limit = limit,
-                                        fields = HomeItemFields,
-                                        isFavorite = true,
-                                    )
-                                if (usePaging) {
-                                    ApiRequestPager(
-                                        api,
-                                        request,
-                                        GetArtistsHandler,
-                                        scope,
-                                        useSeriesForPrimary = row.viewOptions.useSeries,
-                                    ).init()
-                                } else {
-                                    GetArtistsHandler
-                                        .execute(api, request)
-                                        .toBaseItems(row.viewOptions.useSeries)
-                                }
                             }
 
                             else -> {

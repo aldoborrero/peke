@@ -28,9 +28,6 @@ enum class RestrictedFeature {
     /** The settings entry in the nav drawer */
     SETTINGS,
 
-    /** The now playing entry in the nav drawer */
-    NOW_PLAYING,
-
     /** The search entry in the nav drawer */
     SEARCH,
 
