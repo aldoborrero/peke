@@ -107,10 +107,6 @@ import kotlin.time.Duration.Companion.seconds
 sealed interface PlaybackAction {
     data object ShowDebug : PlaybackAction
 
-    data object ShowPlaylist : PlaybackAction
-
-    data object ShowVideoFilterDialog : PlaybackAction
-
     data object SearchCaptions : PlaybackAction
 
     data class ToggleCaptions(

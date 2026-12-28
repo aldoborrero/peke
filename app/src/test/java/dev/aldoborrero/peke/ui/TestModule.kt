@@ -22,7 +22,6 @@ import dev.aldoborrero.peke.data.AppDatabase
 import dev.aldoborrero.peke.data.ItemPlaybackDao
 import dev.aldoborrero.peke.data.JellyfinServerDao
 import dev.aldoborrero.peke.data.LibraryDisplayInfoDao
-import dev.aldoborrero.peke.data.PlaybackEffectDao
 import dev.aldoborrero.peke.data.RememberedTabDao
 import dev.aldoborrero.peke.data.SeriesTrackChoiceDao
 import dev.aldoborrero.peke.data.ServerRepository
@@ -228,10 +227,6 @@ object TestDatabaseModule {
         @Provides
         @Singleton
         fun libraryDisplayInfoDao(db: AppDatabase): LibraryDisplayInfoDao = db.libraryDisplayInfoDao()
-
-        @Provides
-        @Singleton
-        fun playbackEffectDao(db: AppDatabase): PlaybackEffectDao = db.playbackEffectDao()
 
         @Provides
         @Singleton

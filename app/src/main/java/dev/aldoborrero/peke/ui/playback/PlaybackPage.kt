@@ -309,14 +309,6 @@ fun PlaybackPageContent(
                 if (advancedPlayback) showDebugInfo = !showDebugInfo
             }
 
-            PlaybackAction.ShowPlaylist -> {
-                TODO()
-            }
-
-            PlaybackAction.ShowVideoFilterDialog -> {
-                TODO()
-            }
-
             is PlaybackAction.ToggleAudio -> {
                 viewModel.changeAudioStream(it.index)
             }
