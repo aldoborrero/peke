@@ -71,7 +71,6 @@
         <item quantity="many">%1$d años</item>
         <item quantity="other">%1$d años</item>
     </plurals>
-    <string name="play_with_transcoding">Reproducir con transcodificación</string>
     <string name="show_clock">Mostrar reloj</string>
     <string name="create_playlist">Crear nueva lista de reproducción</string>
     <string name="add_to_playlist">Agregar a la lista de reproducción</string>
@@ -86,7 +85,6 @@
         <item quantity="other">Otros</item>
     </plurals>
     <string name="advanced_settings">Configuración avanzada</string>
-    <string name="advanced_ui">Interfaz avanzada</string>
     <string name="app_theme">Tema</string>
     <string name="theme_papel">Papel (de día)</string>
     <string name="installed_version">Versión instalada</string>
@@ -111,7 +109,6 @@
     <string name="download_and_update"><![CDATA[Descargar y actualizar]]></string>
     <string name="downloading">Descargando…</string>
     <string name="enter_server_url">Introduce la IP o URL del servidor</string>
-    <string name="error_loading_collection">Error cargando la colección %1$s</string>
     <string name="forced_track">Forzado</string>
     <string name="go_to_series">Ir a la serie</string>
     <string name="go_to">Ir a</string>
@@ -131,7 +128,6 @@
     <string name="no_update_available">No hay actualizaciones disponibles</string>
     <string name="path">Ruta</string>
     <string name="play_count">Reproducciones</string>
-    <string name="play_from_here">Reproducir desde aquí</string>
     <string name="playback_debug_info">Mostrar información de depuración de reproducción</string>
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="profile_specific_settings">Configuración del perfil de usuario</string>
@@ -225,7 +221,6 @@
     <string name="global_content_scale">Escala de contenido predeterminada</string>
     <string name="install_update">Instalar actualización</string>
     <string name="max_homepage_items">Elementos máximos en filas de inicio</string>
-    <string name="playback_overrides">Anulaciones de reproducción</string>
     <string name="remember_selected_tab">Recordar pestañas seleccionadas</string>
     <string name="rewatch_next_up">Permitir volver a ver en “Siguiente”</string>
     <string name="send_app_logs_summary">Útil para depuración</string>
@@ -275,7 +270,6 @@
     <string name="official_rating">Clasificación parental</string>
     <string name="ends_at">Termina a las %1$s</string>
     <string name="enter_server_address">Introduzca la dirección del servidor</string>
-    <string name="no_servers_found">No se encontraron servidores</string>
     <string name="media_information">Información multimedia</string>
     <string name="mpv_use_gpu_next">MPV: Usar gpu-next</string>
     <string name="mpv_conf">Editar mpv.conf</string>
@@ -343,9 +337,7 @@
     <string name="only_forced_subtitles">Solo Subtítulos Forzados</string>
     <string name="voice_search">Búsqueda por voz</string>
     <string name="voice_starting">Iniciando</string>
-    <string name="voice_search_prompt">Habla para buscar</string>
     <string name="processing">Procesando</string>
-    <string name="press_back_to_cancel">Pulse atrás para cancelar</string>
     <string name="voice_error_audio">Error en la grabación de audio</string>
     <string name="voice_error_client">Error de reconocimiento de voz</string>
     <string name="voice_error_permissions">Se requiere permiso para el micrófono</string>
@@ -414,11 +406,6 @@
     <string name="content_scale_fill_height">Ajustar al alto</string>
     <string name="display_preset_series_thumb">Miniatura de la serie</string>
     <string name="display_preset_episode_thumbnails">Miniatura del episodio</string>
-    <string name="volume_lowest">Mínimo</string>
-    <string name="volume_low">Bajo</string>
-    <string name="volume_medium">Medio</string>
-    <string name="volume_high">Alto</string>
-    <string name="volume_full">Máximo</string>
     <string name="display_preset_default">Póster</string>
     <string name="display_preset_compact">Póster compacto</string>
     <string name="skip_ignore">Ignorar</string>
@@ -453,11 +440,6 @@
     <string name="search_and_download_subtitles"><![CDATA[Buscar y descargar subtítulos]]></string>
     <string name="no_subtitles_found">No se encontraron subtítulos externos</string>
     <string name="series_continueing">Actualidad</string>
-    <plurals name="minutes">
-        <item quantity="one">%s minuto</item>
-        <item quantity="many">%s minutos</item>
-        <item quantity="other">%s minutos</item>
-    </plurals>
     <string name="start_after">Comenzar después de</string>
     <string name="animate">Animación</string>
     <string name="max_age_rating">Clasificación por edad máxima</string>
@@ -488,7 +470,6 @@
     <string name="show_media_management">Mostrar opciones de gestión de medios</string>
     <string name="search_for">Buscar %s</string>
     <string name="show_backdrop">Mostrar imagen de fondo</string>
-    <string name="continue_string">Continuar</string>
     <string name="albums">Álbumes</string>
     <string name="artists">Artistas</string>
     <string name="songs">Canciones</string>
@@ -547,21 +528,6 @@
     <string name="samples_title">Muestras</string>
     <string name="featurettes_title">Reportajes</string>
     <string name="shorts_title">Cortos</string>
-    <plurals name="movies">
-        <item quantity="one">Película</item>
-        <item quantity="many">Películas</item>
-        <item quantity="other">Películas</item>
-    </plurals>
-    <plurals name="tv_shows">
-        <item quantity="one">Serie</item>
-        <item quantity="many">Series</item>
-        <item quantity="other">Series</item>
-    </plurals>
-    <plurals name="people">
-        <item quantity="one">Persona</item>
-        <item quantity="many">Personas</item>
-        <item quantity="other">Personas</item>
-    </plurals>
     <string name="trailers_title">Tráileres</string>
     <string name="duration_hours_minutes_seconds">%1$dh %2$dm %3$ds</string>
     <string name="duration_hours_minutes">%1$dh %2$dm</string>
@@ -577,7 +543,6 @@
     <string name="confirm_enable_experimental_title">¿Habilitar ajustes experimentales?</string>
     <string name="confirm_enable_experimental_body">¡Los ajustes experimentales pueden ser inestables!\n\n Pueden ser cambiados o eliminados en cualquier lanzamiento.</string>
     <string name="video_tunneling">Tunelización de video</string>
-    <string name="blocklisted">Bloqueado</string>
     <string name="profile_specific_settings_from_server">Configuración de usuario desde el servidor</string>
     <string name="subtitle_mode">Modo de subtítulos</string>
     <string name="use_user_profile">Usar tu configuración de usuario</string>
@@ -1043,6 +1008,5 @@
     <string name="peke_settings_reset_intro">La única forma de salir del modo niños: cierra la sesión de todos los niños y empieza la configuración de nuevo.</string>
     <string name="peke_set_up_title">Configurar esta tele</string>
     <string name="peke_set_up_line">Prepara esta tele para los niños. Los adultos ven con otra app de Jellyfin.</string>
-    <string name="peke_set_up_plugin">Plugin Kids %1$s</string>
     <string name="peke_set_up_plugin_ready">Plugin Kids listo</string>
 </resources>
