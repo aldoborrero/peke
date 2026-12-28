@@ -337,12 +337,25 @@ class MediaCodecCapabilitiesTest(
         return false
     }
 
+    // Software decoders can advertise larger frames than the TV can decode in hardware.
     fun getMaxResolution(mime: String): Size {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val preferred = getMaxResolution(mime, includeSoftware = false)
+            if (preferred.width > 0 && preferred.height > 0) return preferred
+        }
+        return getMaxResolution(mime, includeSoftware = true)
+    }
+
+    private fun getMaxResolution(
+        mime: String,
+        includeSoftware: Boolean,
+    ): Size {
         var maxWidth = 0
         var maxHeight = 0
 
         for (info in mediaCodecList.codecInfos) {
             if (info.isEncoder) continue
+            if (!includeSoftware && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info.isSoftwareOnly) continue
 
             try {
                 val capabilities = info.getCapabilitiesForType(mime)
@@ -357,7 +370,7 @@ class MediaCodecCapabilitiesTest(
             }
         }
 
-        Timber.d("Computed max resolution for %s: %dx%d", mime, maxWidth, maxHeight)
+        Timber.v("Computed max resolution for %s (includeSoftware=%s): %dx%d", mime, includeSoftware, maxWidth, maxHeight)
 
         return Size(maxWidth, maxHeight)
     }
