@@ -699,7 +699,7 @@ fun PlaybackPageContent(
                                 ?.takeIf { p ->
                                     p.autoplayEnabled
                                 }?.validAutoplayCap
-                        inARow(viewModel.autoPlayedInARowCount, cap)?.let { chip ->
+                        inARow(viewModel.episodesInRun, cap)?.let { chip ->
                             KidsInARowChip(chip, Modifier.align(Alignment.BottomStart).padding(start = 64.cpx, bottom = 56.cpx))
                         }
                         KidsNextUpPanel(
@@ -709,7 +709,6 @@ fun PlaybackPageContent(
                             secondsLeft = if (autoPlayEnabled && timeLeft > 0) timeLeft else null,
                             countdownSeconds = KidsAutoplayPolicy.COUNTDOWN_SECONDS,
                             onPlayNow = {
-                                viewModel.reportInteraction()
                                 controllerViewState.hideControls()
                                 viewModel.playNextUp()
                             },
@@ -738,7 +737,6 @@ fun PlaybackPageContent(
                     imageUrl = LocalImageUrlService.current.rememberImageUrl(it),
                     aspectRatio = it.aspectRatio ?: AspectRatios.WIDE,
                     onClick = {
-                        viewModel.reportInteraction()
                         controllerViewState.hideControls()
                         viewModel.playNextUp()
                     },
