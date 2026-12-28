@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,6 @@ import dev.aldoborrero.peke.ui.playOnClickSound
 import dev.aldoborrero.peke.ui.playSoundOnFocus
 import dev.aldoborrero.peke.ui.theme.PekeTheme
 import dev.aldoborrero.peke.ui.tryRequestFocus
-import java.util.Locale
 
 enum class StarRatingPrecision {
     FULL,
@@ -83,7 +83,7 @@ fun SimpleStarRating(
     modifier: Modifier = Modifier,
 ) = CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     SimpleStarRating(
-        text = communityRating?.let { String.format(Locale.getDefault(), "%.1f", it) },
+        text = communityRating?.let { String.format(LocalLocale.current.platformLocale, "%.1f", it) },
         modifier = modifier,
     )
 }

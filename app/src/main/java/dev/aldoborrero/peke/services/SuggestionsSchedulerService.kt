@@ -20,12 +20,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.random.Random
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.toJavaDuration
 
 @ActivityScoped
 class SuggestionsSchedulerService
@@ -99,17 +96,20 @@ class SuggestionsSchedulerService
 
             val periodicWorkRequestBuilder =
                 PeriodicWorkRequestBuilder<SuggestionsWorker>(
-                    repeatInterval = 12.hours.toJavaDuration(),
-                    flexTimeInterval = 1.hours.toJavaDuration(),
+                    repeatInterval = 12,
+                    repeatIntervalTimeUnit = TimeUnit.HOURS,
+                    flexTimeInterval = 1,
+                    flexTimeIntervalUnit = TimeUnit.HOURS,
                 ).setConstraints(constraints)
                     .setBackoffCriteria(
                         BackoffPolicy.EXPONENTIAL,
-                        15.minutes.toJavaDuration(),
+                        15,
+                        TimeUnit.MINUTES,
                     ).setInputData(inputData)
                     .addTag("user:$userId")
 
             val initialDelaySeconds = initialDelaySecondsProvider().coerceIn(60L, 180L)
-            periodicWorkRequestBuilder.setInitialDelay(initialDelaySeconds.seconds.toJavaDuration())
+            periodicWorkRequestBuilder.setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
 
             Timber.i("Scheduling periodic SuggestionsWorker with ${initialDelaySeconds}s delay")
 

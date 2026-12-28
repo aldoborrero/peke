@@ -5,6 +5,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.work.BackoffPolicy
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import com.google.common.util.concurrent.ListenableFuture
@@ -30,6 +31,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SuggestionsSchedulerServiceTest {
@@ -121,7 +124,12 @@ class SuggestionsSchedulerServiceTest {
             advanceUntilIdle()
 
             verify { mockWorkManager.enqueueUniquePeriodicWork(SuggestionsWorker.WORK_NAME, any(), any()) }
-            assertEquals(60000L, workRequestSlot.captured.workSpec.initialDelay)
+            val spec = workRequestSlot.captured.workSpec
+            assertEquals(60000L, spec.initialDelay)
+            assertEquals(12.hours.inWholeMilliseconds, spec.intervalDuration)
+            assertEquals(1.hours.inWholeMilliseconds, spec.flexDuration)
+            assertEquals(BackoffPolicy.EXPONENTIAL, spec.backoffPolicy)
+            assertEquals(15.minutes.inWholeMilliseconds, spec.backoffDelayDuration)
         }
 
     @Test

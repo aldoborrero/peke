@@ -37,7 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -408,7 +408,7 @@ private fun WeekBars(
     allowance: Int?,
 ) {
     val colors = LocalPekeColors.current
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalLocale.current.platformLocale
     Column {
         Box(Modifier.fillMaxWidth().height(CHART.cpx)) {
             Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(12.cpx)) {
@@ -529,7 +529,7 @@ private fun MostWatched(
                 .padding(top = 12.cpx),
     ) {
         Text(
-            stringResource(R.string.kids_stats_top).uppercase(LocalConfiguration.current.locales[0]),
+            stringResource(R.string.kids_stats_top).uppercase(LocalLocale.current.platformLocale),
             style = boardText(14, FontWeight.W900).copy(letterSpacing = .06.em),
             color = colors.tertiary,
         )

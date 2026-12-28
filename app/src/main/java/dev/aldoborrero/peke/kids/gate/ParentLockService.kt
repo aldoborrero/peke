@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.Instant
+import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -175,7 +176,7 @@ class ParentLockService
         /**
          * Kid tokens the server refused in this run of the app, which the gate no longer checks codes with
          */
-        private val refusedTokens = ConcurrentHashMap.newKeySet<String>()
+        private val refusedTokens = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
         /**
          * Per server, when the server's last Retry-After ends, on [clock]
