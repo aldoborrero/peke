@@ -16,6 +16,7 @@ import dev.aldoborrero.peke.kids.server.KidsJson
 import dev.aldoborrero.peke.kids.server.KidsPluginService
 import dev.aldoborrero.peke.kids.server.KidsResult
 import dev.aldoborrero.peke.kids.setup.KidSignOut
+import dev.aldoborrero.peke.kids.ui.rules.RuleChange
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -46,14 +47,19 @@ class KidProfileRepositoryTest {
     private val lock = mockk<ParentLockService>(relaxed = true)
     private val serverRepository = mockk<ServerRepository>(relaxed = true)
 
-    private fun profile(revision: Int) =
-        """{"UserId":"${kid.id}","Revision":$revision,"SearchAllowed":false,"AutoplayEnabled":false,"AutoplayCap":3,""" +
-            """"Sections":[{"Section":"Picked","Visible":true}],"PickedItemIds":[],"Extra":"kept"}"""
+    private fun profile(
+        revision: Int,
+        search: Boolean = false,
+        autoplay: Boolean = false,
+        cap: Int = 3,
+    ) = """{"UserId":"${kid.id}","Revision":$revision,"SearchAllowed":$search,"AutoplayEnabled":$autoplay,"AutoplayCap":$cap,""" +
+        """"Sections":[{"Section":"Picked","Visible":true}],"PickedItemIds":[],"Extra":"kept"}"""
 
     private suspend fun TestScope.repository(
         available: Boolean = true,
         reachable: Boolean = true,
         profileApi: KidsApi? = null,
+        features: String = KIDS_FEATURES_JSON,
     ): KidProfileRepository {
         every { serverRepository.current } returns MutableStateFlow<CurrentUser?>(CurrentUser(server, adult))
         val jellyfinServerDao = mockk<JellyfinServerDao>()
@@ -64,7 +70,7 @@ class KidProfileRepositoryTest {
         val api = http.api(dispatcher)
         http.offline = !reachable
         val plugin = KidsPluginService(serverRepository, api, FakeKidsServerDao(), profileDao, FakeClock(), backgroundScope)
-        if (available) http.on("GET", "/Kids/Info", 200, """{"ApiVersion":1,"Features":[$KIDS_FEATURES_JSON]}""")
+        if (available) http.on("GET", "/Kids/Info", 200, """{"ApiVersion":1,"Features":[$features]}""")
         plugin.check(server)
         http.offline = false
         http.on("POST", "/Sessions/Logout", 204)
@@ -305,7 +311,7 @@ class KidProfileRepositoryTest {
                 release.await()
                 KidsResult.Ok(KidsJson.parseToJsonElement(profile(3)).jsonObject)
             }
-            val updated = profile(4).replace("\"SearchAllowed\":false", "\"SearchAllowed\":true")
+            val updated = profile(4, search = true)
             coEvery { api.putProfile(any(), any(), any(), kid.id, any()) } returns
                 KidsResult.Ok(KidsJson.parseToJsonElement(updated).jsonObject)
             val cached = KidProfile(userId = kid.rowId, revision = 3)
@@ -318,6 +324,32 @@ class KidProfileRepositoryTest {
             val saved = requireNotNull(profileDao.get(kid.rowId))
             assertEquals(4L, saved.revision)
             assertTrue(saved.searchAllowed)
+        }
+
+    @Test
+    fun `an advertised unlimited rule survives the PUT response and editing another rule`() =
+        runTest {
+            val repository = repository(features = "$KIDS_FEATURES_JSON,\"unlimitedAutoplay\"")
+            val path = "/Kids/Users/${kid.id}/Profile"
+            http.on("GET", path, 200, profile(3))
+            repository.refresh(server, kid)
+            val cached = requireNotNull(profileDao.get(kid.rowId))
+            http.on("PUT", path, 200, profile(4, autoplay = true, cap = 0))
+            assertEquals(SaveResult.SAVED, repository.save(kid, RuleChange.Autoplay(0).apply(cached)))
+            val saved = requireNotNull(profileDao.get(kid.rowId))
+            assertTrue(saved.autoplayEnabled)
+            assertEquals(0, saved.validAutoplayCap)
+
+            http.on("PUT", path, 200, profile(5, search = true, autoplay = true, cap = 0))
+            assertEquals(SaveResult.SAVED, repository.save(kid, RuleChange.Search(true).apply(saved)))
+            val puts = http.requests.filter { it.method == "PUT" }
+            assertEquals(2, puts.size)
+            puts.forEach { request ->
+                val body = requireNotNull(request.body)
+                assertTrue(body.contains("\"AutoplayCap\":0"))
+                assertTrue(body.contains("\"AutoplayEnabled\":true"))
+            }
+            assertTrue(requireNotNull(profileDao.get(kid.rowId)).searchAllowed)
         }
 
     @Test
