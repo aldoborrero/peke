@@ -61,10 +61,7 @@ fun CollectionRows(
                                         )
                                     }
 
-                                    BaseItemKind.MUSIC_ARTIST,
-                                    BaseItemKind.MUSIC_ALBUM,
                                     BaseItemKind.PLAYLIST,
-                                    BaseItemKind.AUDIO,
                                     -> {
                                         HomeRowViewOptions(
                                             heightDp = Cards.HEIGHT_EPISODE,

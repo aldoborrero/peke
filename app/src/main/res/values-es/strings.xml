@@ -93,8 +93,6 @@
     <string name="settings">Configuración</string>
     <string name="critic_rating">Calificación de la crítica</string>
     <string name="recap">Resumen</string>
-    <string name="record_program">Grabar Programa</string>
-    <string name="record_series">Grabar serie</string>
     <string name="remove_favorite">Quitar de favoritos</string>
     <string name="show_debug_info">Mostrar información de depuración</string>
     <string name="show">Mostrar</string>
@@ -102,9 +100,6 @@
     <string name="skip">Saltar</string>
     <string name="sort_by_date_episode_added">Ordenar por fecha de inclusión del episodio</string>
     <string name="about">Acerca de</string>
-    <string name="active_recordings">Grabaciones activas</string>
-    <string name="cancel_recording">Cancelar grabación</string>
-    <string name="cancel_series_recording">Cancelar grabación de la serie</string>
     <string name="clear_image_cache">Borrar caché de imágenes</string>
     <string name="community_rating">Valoración de la comunidad</string>
     <string name="compose_error_message_title">¡Se ha producido un error! Pulsa el botón para enviar los registros a tu servidor.</string>
@@ -133,7 +128,6 @@
     <string name="movies_title">Películas</string>
     <string name="next_up">Siguiente</string>
     <string name="no_data">Sin datos</string>
-    <string name="no_scheduled_recordings">Sin grabaciones programadas</string>
     <string name="no_update_available">No hay actualizaciones disponibles</string>
     <string name="path">Ruta</string>
     <string name="play_count">Reproducciones</string>
@@ -141,7 +135,6 @@
     <string name="playback_debug_info">Mostrar información de depuración de reproducción</string>
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="profile_specific_settings">Configuración del perfil de usuario</string>
-    <string name="recently_recorded">Grabado recientemente</string>
     <string name="recently_released">Lanzado recientemente</string>
     <string name="show_next_up_when">Mostrar “Siguiente”</string>
     <string name="sort_by_date_added">Fecha de inclusión</string>
@@ -149,8 +142,6 @@
     <string name="sort_by_date_released">Fecha de lanzamiento</string>
     <string name="subtitle_download_too_long">La descarga está tardando demasiado, es posible que debas reiniciar la reproducción</string>
     <string name="top_unwatched">Mejor calificados no vistos</string>
-    <string name="tv_dvr_schedule">Programación DVR</string>
-    <string name="tv_guide">Guía</string>
     <string name="tv_season">Temporada</string>
     <string name="tv_seasons">Temporadas</string>
     <string name="unknown">Desconocido</string>
@@ -387,25 +378,9 @@
     </plurals>
     <string name="hdr_subtitle_style">Estilo de subtítulos HDR</string>
     <string name="image_subtitle_opacity">Opacidad de los subtítulos</string>
-    <string name="brightness">Brillo</string>
-    <string name="contrast">Contraste</string>
-    <string name="saturation">Saturación</string>
-    <string name="hue">Tono de color</string>
     <string name="red">Rojo</string>
     <string name="green">Verde</string>
     <string name="blue">Azul</string>
-    <string name="blur">Desenfoque</string>
-    <string name="save_for_album">Guardar en el álbum</string>
-    <string name="play_slideshow">Reproducir presentación</string>
-    <string name="stop_slideshow">Detener presentación</string>
-    <string name="slideshow_at_beginning">Presentación inicial</string>
-    <string name="no_more_images">No hay más imágenes</string>
-    <string name="rotate_left">Girar a la izquierda</string>
-    <string name="rotate_right">Girar a la derecha</string>
-    <string name="zoom_in">Acercar</string>
-    <string name="zoom_out">Alejar</string>
-    <string name="slideshow_duration">Duración de la presentación</string>
-    <string name="play_videos_during_slideshow">Reproducir vídeos durante la presentación</string>
     <string name="send_media_info_log_to_server">Enviar registro de medios al servidor</string>
     <string name="no_limit">Sin límite</string>
     <string name="max_days_next_up">Límite de días en \"Siguiente\"</string>
@@ -512,29 +487,14 @@
     <string name="delete_item">¿Estás seguro de que quieres eliminar este elemento?</string>
     <string name="show_media_management">Mostrar opciones de gestión de medios</string>
     <string name="search_for">Buscar %s</string>
-    <string name="show_album_cover">Mostrar portada del álbum</string>
-    <string name="show_visualizer">Mostrar visualizador</string>
     <string name="show_backdrop">Mostrar imagen de fondo</string>
-    <string name="play_as_type">Modo de reproducción</string>
     <string name="continue_string">Continuar</string>
     <string name="albums">Álbumes</string>
     <string name="artists">Artistas</string>
     <string name="songs">Canciones</string>
-    <string name="go_to_artist">Ir al artista</string>
-    <string name="now_playing">Reproduciendo</string>
-    <string name="instant_mix">Mezcla instantánea</string>
-    <string name="go_to_album">Ir al álbum</string>
-    <string name="add_to_queue">Añadir a la cola</string>
     <string name="album_artist">Artista del álbum</string>
     <string name="album">Álbum</string>
-    <string name="popular_songs">Más escuchadas</string>
-    <string name="play_next">Reproducir a continuación</string>
     <string name="music_videos">Videoclips</string>
-    <string name="lyrics">Letras</string>
-    <string name="hide_lyrics">Ocultar letras</string>
-    <string name="show_lyrics">Mostrar letras</string>
-    <string name="song_has_lyrics">Canción con letra</string>
-    <string name="remove_from_queue">Eliminar de la cola</string>
     <string name="separate_types">Separar por tipos</string>
     <string name="prefer_logos">Preferir logotipos para los títulos</string>
     <string name="updated_toast">Peke se ha actualizado a la versión %s</string>
@@ -645,7 +605,6 @@
     <string name="dpad_seek_mode_minimal_summary">Barra de progreso pequeña en la parte inferior de la pantalla (predeterminado)</string>
     <string name="dpad_seek_mode_trickplay_summary">Barra de progreso con vista previa de fotogramas</string>
     <string name="dpad_seek_mode_none_summary">Sin barra de progreso</string>
-    <string name="appears_on">Aparece en</string>
     <string name="disable_audio_offload">Desactivar el procesamiento de audio por hardware</string>
     <string name="disable_audio_offload_summary">Desactivar el procesamiento de audio por hardware puede solucionar los bloqueos de reproducción en algunos dispositivos</string>
     <string name="dim_after_delay">Atenuar la pantalla tras un tiempo de inactividad</string>
@@ -937,7 +896,6 @@
     <string name="playback_next">Siguiente</string>
     <string name="playback_rewind">Retroceder</string>
     <string name="playback_fast_forward">Avanzar</string>
-    <string name="playback_stop">Detener</string>
     <string name="kids_in_a_row">Episodio %1$d de %2$d seguidos</string>
     <!-- 013: keep watching episodes -->
     <string name="kids_episode_short">Ep. %1$d</string>

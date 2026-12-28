@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,8 +48,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -70,20 +69,20 @@ import dev.aldoborrero.peke.data.filter.ItemFilterBy
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.GetItemsFilter
 import dev.aldoborrero.peke.data.model.LibraryDisplayInfo
+import dev.aldoborrero.peke.kids.KidsItemTypes
+import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.FilterOptionCache
 import dev.aldoborrero.peke.services.MediaManagementService
-import dev.aldoborrero.peke.services.MusicService
-import dev.aldoborrero.peke.services.MusicServiceState
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.PlaylistCreator
 import dev.aldoborrero.peke.services.ServerReportService
+import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.FontAwesome
 import dev.aldoborrero.peke.ui.SlimItemFields
 import dev.aldoborrero.peke.ui.cards.ItemCardImage
-import dev.aldoborrero.peke.ui.components.BasicDialog
 import dev.aldoborrero.peke.ui.components.Button
 import dev.aldoborrero.peke.ui.components.ContextMenu
 import dev.aldoborrero.peke.ui.components.ContextMenuActions
@@ -94,28 +93,21 @@ import dev.aldoborrero.peke.ui.components.ExpandablePlayButton
 import dev.aldoborrero.peke.ui.components.FilterByButton
 import dev.aldoborrero.peke.ui.components.GridTitle
 import dev.aldoborrero.peke.ui.components.LoadingPage
-import dev.aldoborrero.peke.ui.components.MusicContextActions
 import dev.aldoborrero.peke.ui.components.Optional
 import dev.aldoborrero.peke.ui.components.OverviewText
 import dev.aldoborrero.peke.ui.components.SortByButton
-import dev.aldoborrero.peke.ui.components.TextButton
 import dev.aldoborrero.peke.ui.data.AddPlaylistViewModel
 import dev.aldoborrero.peke.ui.data.BoxSetSortOptions
 import dev.aldoborrero.peke.ui.data.SortAndDirection
-import dev.aldoborrero.peke.ui.detail.music.MusicQueueMarker
-import dev.aldoborrero.peke.ui.detail.music.MusicViewModel
 import dev.aldoborrero.peke.ui.enableMarquee
-import dev.aldoborrero.peke.ui.equalsNotNull
 import dev.aldoborrero.peke.ui.formatDateTime
 import dev.aldoborrero.peke.ui.formatDuration
 import dev.aldoborrero.peke.ui.formatTime
-import dev.aldoborrero.peke.ui.ifElse
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.main.settings.MoveDirection
 import dev.aldoborrero.peke.ui.nav.Destination
 import dev.aldoborrero.peke.ui.roundMinutes
-import dev.aldoborrero.peke.ui.roundSeconds
 import dev.aldoborrero.peke.ui.showToast
 import dev.aldoborrero.peke.ui.toServerString
 import dev.aldoborrero.peke.ui.tryRequestFocus
@@ -138,7 +130,6 @@ import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.extensions.ticks
@@ -150,11 +141,10 @@ import kotlin.time.Duration
 class PlaylistViewModel
     @AssistedInject
     constructor(
-        @ApplicationContext context: Context,
-        api: ApiClient,
-        navigationManager: NavigationManager,
-        musicService: MusicService,
-        mediaManagementService: MediaManagementService,
+        @param:ApplicationContext private val context: Context,
+        private val api: ApiClient,
+        val navigationManager: NavigationManager,
+        private val mediaManagementService: MediaManagementService,
         private val backdropService: BackdropService,
         private val serverRepository: ServerRepository,
         private val libraryDisplayInfoDao: LibraryDisplayInfoDao,
@@ -162,21 +152,31 @@ class PlaylistViewModel
         private val serverReportService: ServerReportService,
         private val filterOptionCache: FilterOptionCache,
         private val playlistCreator: PlaylistCreator,
-        @Assisted itemId: UUID,
-    ) : MusicViewModel(itemId, context, api, musicService, navigationManager, mediaManagementService) {
+        @Assisted private val itemId: UUID,
+    ) : ViewModel() {
         @AssistedFactory
         interface Factory {
             fun create(itemId: UUID): PlaylistViewModel
         }
 
         val state = MutableStateFlow(PlaylistDetailsState())
-        val musicState = musicService.state
 
         init {
             init()
         }
 
-        override fun init() {
+        fun canDelete(
+            item: BaseItem,
+            preferences: AppPreferences,
+        ) = mediaManagementService.canDelete(item, preferences)
+
+        fun deleteItem(item: BaseItem) {
+            deleteItem(context, mediaManagementService, item) {
+                if (item.id == itemId) navigationManager.goBack() else init()
+            }
+        }
+
+        private fun init() {
             state.update { it.copy(loading = LoadingState.Loading) }
             viewModelScope.launchDefault {
                 try {
@@ -235,7 +235,6 @@ class PlaylistViewModel
                             SortOrder.ASCENDING,
                         )
                     loadItems(filter, sortAndDirection).join()
-                    determineMediaType()
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error fetching playlist %s", itemId)
                     state.update { it.copy(loading = LoadingState.Error(ex)) }
@@ -279,6 +278,7 @@ class PlaylistViewModel
                         GetItemsRequest(
                             parentId = itemId,
                             userId = user.id,
+                            excludeItemTypes = KidsItemTypes.EXCLUDED,
                             fields = SlimItemFields,
                             sortBy = listOf(sortAndDirection.sort),
                             sortOrder = listOf(sortAndDirection.direction),
@@ -307,54 +307,6 @@ class PlaylistViewModel
                         )
                     }
                 }
-            }
-        }
-
-        /**
-         * This method tries to determine the [MediaType] of a playlist
-         *
-         * In theory, the server will set the type, but sometimes it doesn't
-         */
-        private suspend fun determineMediaType() {
-            // Use the type the server says
-            var mediaType =
-                state.value.playlist
-                    ?.data
-                    ?.mediaType ?: MediaType.UNKNOWN
-            mediaType =
-                if (mediaType == MediaType.UNKNOWN) {
-                    // Otherwise, if a most of the list is one type, we can assume that type
-                    val pager = (state.value.items as? ApiRequestPager<*>)
-                    if (pager != null && pager.size <= 50) {
-                        val types =
-                            (0..<50.coerceAtMost(pager.size)).groupBy { index ->
-                                val pagerItem = pager.getBlocking(index)
-                                when (pagerItem?.type) {
-                                    BaseItemKind.AUDIO -> MediaType.AUDIO
-
-                                    BaseItemKind.VIDEO,
-                                    BaseItemKind.EPISODE,
-                                    BaseItemKind.MOVIE,
-                                    BaseItemKind.BOX_SET,
-                                    -> MediaType.VIDEO
-
-                                    else -> MediaType.UNKNOWN
-                                }
-                            }
-                        if (types.keys.size == 1) {
-                            types.keys.first()
-                        } else {
-                            MediaType.UNKNOWN
-                        }
-                    } else {
-                        MediaType.UNKNOWN
-                    }
-                } else {
-                    mediaType
-                }
-            Timber.d("mediaType=%s", mediaType)
-            state.update {
-                it.copy(mediaType = mediaType)
             }
         }
 
@@ -438,7 +390,6 @@ data class FilterAndSort(
 
 data class PlaylistDetailsState(
     val playlist: BaseItem? = null,
-    val mediaType: MediaType = MediaType.UNKNOWN,
     val items: List<BaseItem?> = emptyList(),
     val filterAndSort: FilterAndSort =
         FilterAndSort(
@@ -465,58 +416,25 @@ fun PlaylistDetails(
     addToPlaylistViewModel: AddPlaylistViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    val musicState by viewModel.musicState.collectAsState()
 
     var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
-    var showConfirmTypeDialog by remember { mutableStateOf<Triple<Int, BaseItem, Boolean>?>(null) }
     var showPlaylistDialog by remember { mutableStateOf<Optional<UUID>>(Optional.absent()) }
     val addPlaylistState by addToPlaylistViewModel.playlistState.collectAsState()
 
     fun play(
         index: Int,
-        item: BaseItem,
         shuffle: Boolean,
-        mediaTypeOverride: MediaType? = null,
     ) {
-        when (mediaTypeOverride ?: state.mediaType) {
-            MediaType.VIDEO -> {
-                viewModel.navigationManager.navigateTo(
-                    Destination.PlaybackList(
-                        itemId = destination.itemId,
-                        startIndex = index,
-                        shuffle = shuffle,
-                        filter = state.filterAndSort.filter,
-                        sortAndDirection = state.filterAndSort.sortAndDirection,
-                    ),
-                )
-            }
-
-            MediaType.AUDIO -> {
-                viewModel.play(item, index, shuffle)
-            }
-
-            else -> {
-                showConfirmTypeDialog = Triple(index, item, shuffle)
-            }
-        }
+        viewModel.navigationManager.navigateTo(
+            Destination.PlaybackList(
+                itemId = destination.itemId,
+                startIndex = index,
+                shuffle = shuffle,
+                filter = state.filterAndSort.filter,
+                sortAndDirection = state.filterAndSort.sortAndDirection,
+            ),
+        )
     }
-    val musicContextActions =
-        remember {
-            MusicContextActions(
-                navigateTo = { viewModel.navigationManager.navigateTo(it) },
-                onClickPlay = { index, item -> play(index, item, false, MediaType.AUDIO) },
-                onClickPlayNext = { index, item -> viewModel.playNext(item) },
-                onClickAddToQueue = { item -> viewModel.addToQueue(item, Int.MAX_VALUE) },
-                onClickFavorite = { id, favorite -> viewModel.setFavorite(id, favorite) },
-                onClickAddPlaylist = { itemId ->
-                    addToPlaylistViewModel.loadPlaylists()
-                    showPlaylistDialog.makePresent(itemId)
-                },
-                onClickRemoveFromQueue = { _, _ -> },
-                onDeleteItem = viewModel::deleteItem,
-                onRemoveFromPlaylist = viewModel::removeFromPlaylist,
-            )
-        }
     val contextActions =
         remember {
             ContextMenuActions(
@@ -529,7 +447,6 @@ fun PlaylistDetails(
                 },
                 onSendMediaInfo = viewModel::sendMediaReport,
                 onDeleteItem = viewModel::deleteItem,
-                onClickAddToQueue = { viewModel.addToQueue(it, 0) },
                 onShowOverview = {},
                 onChooseVersion = { _, _ -> },
                 onChooseTracks = {},
@@ -543,43 +460,30 @@ fun PlaylistDetails(
         loadingState = state.loading,
         playlist = state.playlist,
         items = state.items,
-        musicState = musicState,
         onChangeBackdrop = viewModel::updateBackdrop,
         onClickIndex = { index, item ->
-            play(index, item, false)
+            play(index, false)
         },
         onClickPlay = { shuffle ->
             state.playlist?.let {
-                play(0, it, shuffle)
+                play(0, shuffle)
             }
         },
         onShowContextMenu = { index, item, fromLongClick ->
             showContextMenu =
-                if (item.type == BaseItemKind.AUDIO) {
-                    ContextMenu.ForMusic(
-                        fromLongClick = fromLongClick,
-                        item = item,
-                        index = index,
-                        canDelete = viewModel.canDelete(item, preferences.appPreferences),
-                        canRemoveFromQueue = false,
-                        actions = musicContextActions,
-                        showRemoveFromPlaylist = state.canEdit,
-                    )
-                } else {
-                    ContextMenu.ForBaseItem(
-                        fromLongClick = fromLongClick,
-                        item = item,
-                        index = index,
-                        chosenStreams = null,
-                        showGoTo = true,
-                        showStreamChoices = false,
-                        canDelete = viewModel.canDelete(item, preferences.appPreferences),
-                        canRemoveContinueWatching = false,
-                        canRemoveNextUp = false,
-                        actions = contextActions,
-                        showRemoveFromPlaylist = state.canEdit,
-                    )
-                }
+                ContextMenu.ForBaseItem(
+                    fromLongClick = fromLongClick,
+                    item = item,
+                    index = index,
+                    chosenStreams = null,
+                    showGoTo = true,
+                    showStreamChoices = false,
+                    canDelete = viewModel.canDelete(item, preferences.appPreferences),
+                    canRemoveContinueWatching = false,
+                    canRemoveNextUp = false,
+                    actions = contextActions,
+                    showRemoveFromPlaylist = state.canEdit,
+                )
         },
         filterAndSort = state.filterAndSort,
         onFilterAndSortChange = viewModel::loadItems,
@@ -594,12 +498,6 @@ fun PlaylistDetails(
             getMediaSource = null,
             contextMenu = contextMenu,
             preferredSubtitleLanguage = null,
-        )
-    }
-    showConfirmTypeDialog?.let { (index, item, shuffle) ->
-        ConfirmMediaTypeDialog(
-            onConfirm = { mediaType -> play(index, item, shuffle, mediaType) },
-            onCancel = { showConfirmTypeDialog = null },
         )
     }
     showPlaylistDialog.compose { itemId ->
@@ -626,7 +524,6 @@ fun PlaylistDetails(
 fun PlaylistDetailsContent(
     playlist: BaseItem?,
     items: List<BaseItem?>,
-    musicState: MusicServiceState,
     onClickIndex: (Int, BaseItem) -> Unit,
     onShowContextMenu: (Int, BaseItem, Boolean) -> Unit,
     onClickPlay: (shuffle: Boolean) -> Unit,
@@ -697,7 +594,6 @@ fun PlaylistDetailsContent(
                 PlaylistItems(
                     loadingState = loadingState,
                     items = items,
-                    musicState = musicState,
                     playButtonFocusRequester = playButtonFocusRequester,
                     onFocusItem = { index, item ->
                         focusedIndex = index
@@ -813,7 +709,6 @@ fun PlaylistDetailsHeader(
 fun PlaylistItems(
     loadingState: LoadingState,
     items: List<BaseItem?>,
-    musicState: MusicServiceState,
     playButtonFocusRequester: FocusRequester,
     canMove: Boolean,
     onMoveItem: (Int, UUID, MoveDirection) -> Unit,
@@ -859,12 +754,6 @@ fun PlaylistItems(
                             onLongClick = {
                                 onShowContextMenu.invoke(index, item, true)
                             },
-                            isPlaying =
-                                equalsNotNull(
-                                    musicState.currentItemId,
-                                    item?.id,
-                                ),
-                            isQueued = item?.id in musicState.queuedIds,
                             canMove = canMove && customization.allows(RestrictedFeature.EDIT_PLAYLISTS),
                             moveUpAllowed = index > 0,
                             moveDownAllowed = index < items.lastIndex,
@@ -884,10 +773,8 @@ fun PlaylistItems(
                             modifier =
                                 Modifier
                                     .animateItem()
-                                    .ifElse(
-                                        item?.type != BaseItemKind.AUDIO,
-                                        Modifier.height(80.dp),
-                                    ).onFocusChanged {
+                                    .height(80.dp)
+                                    .onFocusChanged {
                                         if (it.hasFocus) {
                                             onFocusItem(index, item)
                                         }
@@ -928,8 +815,6 @@ fun PlaylistItem(
     onClickMore: (() -> Unit)?,
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    isPlaying: Boolean = false,
-    isQueued: Boolean = false,
 ) {
     val focused by interactionSource.collectIsFocusedAsState()
     val imageWidth = 160.dp
@@ -962,21 +847,11 @@ fun PlaylistItem(
             },
             trailingContent = {
                 val duration =
-                    when (item?.type) {
-                        BaseItemKind.AUDIO -> {
-                            item.data.runTimeTicks
-                                ?.ticks
-                                ?.roundSeconds
-                        }
-
-                        else -> {
-                            item
-                                ?.data
-                                ?.runTimeTicks
-                                ?.ticks
-                                ?.roundMinutes
-                        }
-                    }
+                    item
+                        ?.data
+                        ?.runTimeTicks
+                        ?.ticks
+                        ?.roundMinutes
                 duration?.let { duration ->
                     val now by LocalClock.current.now
                     val context = LocalContext.current
@@ -992,12 +867,10 @@ fun PlaylistItem(
                         Text(
                             text = durationText,
                         )
-                        if (item?.type != BaseItemKind.AUDIO) {
-                            Text(
-                                text = stringResource(R.string.ends_at, endTimeStr),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.ends_at, endTimeStr),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             },
@@ -1010,35 +883,28 @@ fun PlaylistItem(
                         text = "${index + 1}.",
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    if (item?.type == BaseItemKind.AUDIO) {
-                        MusicQueueMarker(
-                            isPlaying = isPlaying,
-                            isQueued = isQueued,
-                        )
-                    } else {
-                        val imageType =
-                            remember(item) {
-                                if (item != null && ImageType.THUMB in item.data.imageTags.orEmpty()) {
-                                    ImageType.THUMB
-                                } else {
-                                    ImageType.PRIMARY
-                                }
+                    val imageType =
+                        remember(item) {
+                            if (item != null && ImageType.THUMB in item.data.imageTags.orEmpty()) {
+                                ImageType.THUMB
+                            } else {
+                                ImageType.PRIMARY
                             }
-                        ItemCardImage(
-                            item = item,
-                            name = item?.name,
-                            imageType = imageType,
-                            showOverlay = true,
-                            favorite = item?.data?.userData?.isFavorite ?: false,
-                            watched = item?.data?.userData?.played ?: false,
-                            unwatchedCount = item?.data?.userData?.unplayedItemCount ?: -1,
-                            watchedPercent = 0.0,
-                            numberOfVersions = item?.data?.mediaSourceCount ?: 0,
-                            modifier = Modifier.width(imageWidth),
-                            useFallbackText = false,
-                            fillWidth = imageWidthPx,
-                        )
-                    }
+                        }
+                    ItemCardImage(
+                        item = item,
+                        name = item?.name,
+                        imageType = imageType,
+                        showOverlay = true,
+                        favorite = item?.data?.userData?.isFavorite ?: false,
+                        watched = item?.data?.userData?.played ?: false,
+                        unwatchedCount = item?.data?.userData?.unplayedItemCount ?: -1,
+                        watchedPercent = 0.0,
+                        numberOfVersions = item?.data?.mediaSourceCount ?: 0,
+                        modifier = Modifier.width(imageWidth),
+                        useFallbackText = false,
+                        fillWidth = imageWidthPx,
+                    )
                 }
             },
             modifier = Modifier.weight(1f),
@@ -1080,50 +946,6 @@ fun PlaylistItem(
                     Text(
                         text = stringResource(R.string.fa_ellipsis_vertical),
                         fontFamily = FontAwesome,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ConfirmMediaTypeDialog(
-    onConfirm: (MediaType) -> Unit,
-    onCancel: () -> Unit,
-) {
-    BasicDialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(),
-        elevation = 3.dp,
-    ) {
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(16.dp),
-            modifier = Modifier.wrapContentSize(),
-        ) {
-            item {
-                Text(
-                    text = stringResource(R.string.play_as_type),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillParentMaxWidth(),
-                )
-            }
-
-            item {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextButton(
-                        stringRes = R.string.audio,
-                        onClick = { onConfirm.invoke(MediaType.AUDIO) },
-                    )
-                    TextButton(
-                        stringRes = R.string.video,
-                        onClick = { onConfirm.invoke(MediaType.VIDEO) },
                     )
                 }
             }

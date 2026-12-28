@@ -241,16 +241,6 @@ val CollectionType.baseItemKinds: List<BaseItemKind>
 
             CollectionType.HOMEVIDEOS -> {
                 listOf(BaseItemKind.VIDEO)
-                listOf(BaseItemKind.PHOTO)
-                listOf(BaseItemKind.PHOTO_ALBUM)
-            }
-
-            CollectionType.MUSIC -> {
-                listOf(
-                    BaseItemKind.AUDIO,
-                    BaseItemKind.MUSIC_ARTIST,
-                    BaseItemKind.MUSIC_ALBUM,
-                )
             }
 
             CollectionType.MUSICVIDEOS -> {
@@ -263,10 +253,6 @@ val CollectionType.baseItemKinds: List<BaseItemKind>
 
             CollectionType.PLAYLISTS -> {
                 listOf(BaseItemKind.PLAYLIST)
-            }
-
-            CollectionType.PHOTOS -> {
-                listOf(BaseItemKind.PHOTO, BaseItemKind.PHOTO_ALBUM)
             }
 
             CollectionType.LIVETV -> {
@@ -291,7 +277,7 @@ val CollectionType.baseItemKinds: List<BaseItemKind>
                 listOf(BaseItemKind.FOLDER)
             }
 
-            CollectionType.UNKNOWN -> {
+            CollectionType.MUSIC, CollectionType.PHOTOS, CollectionType.UNKNOWN -> {
                 listOf()
             }
         }

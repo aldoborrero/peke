@@ -35,7 +35,6 @@ import dev.aldoborrero.peke.kids.ui.GateStage
 import dev.aldoborrero.peke.kids.ui.GrownUpMenuReturn
 import dev.aldoborrero.peke.kids.ui.GrownUpNotices
 import dev.aldoborrero.peke.kids.ui.KidsParentGateViewModel
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.SetupDestination
 import dev.aldoborrero.peke.services.SetupNavigationManager
@@ -139,7 +138,6 @@ class KidsParentGateViewModelTest {
             grownUpSessions,
             tvSetupRepository,
             serverRepository,
-            mockk<MusicService>(relaxed = true),
             addTimeAmount,
             GrownUpNotices(),
             mockk<KidAvatars>(relaxed = true),

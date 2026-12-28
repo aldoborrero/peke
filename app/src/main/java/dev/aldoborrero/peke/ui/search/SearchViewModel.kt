@@ -48,7 +48,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -236,16 +235,6 @@ class SearchViewModel
                                         enableTotalRecordCount = false,
                                     )
                                 api.itemsApi.getItems(request).toBaseItems(api, false)
-                            }
-
-                            BaseItemKind.MUSIC_ARTIST -> {
-                                api.artistsApi
-                                    .getArtists(
-                                        searchTerm = query,
-                                        fields = resultFields,
-                                        limit = SEARCH_LIMIT,
-                                        enableTotalRecordCount = false,
-                                    ).toBaseItems(api, false)
                             }
 
                             BaseItemKind.PERSON -> {
@@ -447,41 +436,6 @@ class SearchViewModel
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error fetching program $programId")
                     _programDialogState.update { it.copy(loading = DataLoadingState.Error(ex)) }
-                }
-            }
-        }
-
-        fun cancelRecording(
-            series: Boolean,
-            timerId: String?,
-        ) {
-            viewModelScope.launchIO(ExceptionHandler(autoToast = true)) {
-                try {
-                    val result = liveTvService.cancelRecording(series, timerId)
-                    // TODO update program card?
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error canceling timer %s, series=%s", timerId, series)
-                    showToast(context, "Error: ${ex.localizedMessage}")
-                }
-            }
-        }
-
-        fun record(
-            programId: UUID,
-            series: Boolean,
-        ) {
-            viewModelScope.launchIO {
-                try {
-                    liveTvService.record(programId, series)
-                    // TODO update program card?
-                    refreshItem(programId)
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error recording %s, series=%s", programId, series)
-                    showToast(context, "Error: ${ex.localizedMessage}")
                 }
             }
         }

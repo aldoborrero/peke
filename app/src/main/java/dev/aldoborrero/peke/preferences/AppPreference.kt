@@ -1025,46 +1025,6 @@ sealed interface AppPreference<Pref, T> {
                 summaryOff = R.string.disabled,
             )
 
-        val SlideshowDuration =
-            AppSliderPreference<AppPreferences>(
-                title = R.string.slideshow_duration,
-                defaultValue = 5_000,
-                min = 1_000,
-                max = 30.seconds.inWholeMilliseconds,
-                interval = 250,
-                getter = {
-                    it.photoPreferences.slideshowDuration
-                },
-                setter = { prefs, value ->
-                    prefs.updatePhotoPreferences {
-                        slideshowDuration = value
-                    }
-                },
-                summarizer = { value ->
-                    if (value != null) {
-                        val seconds = value / 1000.0
-                        PekeApplication.instance.resources.getString(
-                            R.string.decimal_seconds,
-                            seconds,
-                        )
-                    } else {
-                        null
-                    }
-                },
-            )
-
-        val SlideshowPlayVideos =
-            AppSwitchPreference<AppPreferences>(
-                title = R.string.play_videos_during_slideshow,
-                defaultValue = false,
-                getter = { it.photoPreferences.slideshowPlayVideos },
-                setter = { prefs, value ->
-                    prefs.updatePhotoPreferences { slideshowPlayVideos = value }
-                },
-                summaryOn = R.string.enabled,
-                summaryOff = R.string.disabled,
-            )
-
         val ScreensaverSettings =
             AppDestinationPreference<AppPreferences>(
                 title = R.string.screensaver_settings,
@@ -1207,8 +1167,6 @@ val advancedPreferences =
                         AppPreference.ShowLogos,
                         AppPreference.ManageMedia,
                         AppPreference.DisplayTogglesPref,
-                        AppPreference.SlideshowDuration,
-                        AppPreference.SlideshowPlayVideos,
                     ),
             ),
         )

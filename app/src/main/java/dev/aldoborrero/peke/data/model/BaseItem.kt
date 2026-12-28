@@ -9,7 +9,6 @@ import dev.aldoborrero.peke.PekeApplication
 import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.ui.abbreviateNumber
 import dev.aldoborrero.peke.ui.detail.CardGridItem
-import dev.aldoborrero.peke.ui.detail.music.artistsString
 import dev.aldoborrero.peke.ui.detail.series.SeasonEpisodeIds
 import dev.aldoborrero.peke.ui.dot
 import dev.aldoborrero.peke.ui.formatDateTime
@@ -67,7 +66,6 @@ data class BaseItem(
         when (type) {
             BaseItemKind.EPISODE -> listOf(data.seasonEpisode, name).joinNotBlank(" - ")
             BaseItemKind.SERIES -> data.seriesProductionYears
-            BaseItemKind.AUDIO -> listOf(data.album, artistsString).joinNotBlank(" - ")
             else -> data.productionYear?.toString()
         }
     }
@@ -171,14 +169,6 @@ data class BaseItem(
 
                                         BaseItemKind.SERIES -> {
                                             data.seriesProductionYears?.let(::add)
-                                        }
-
-                                        BaseItemKind.PHOTO -> {
-                                            if (data.productionYear != null) {
-                                                add(data.productionYear!!.toString())
-                                            } else if (data.premiereDate != null) {
-                                                add(data.premiereDate!!.toLocalDate().toString())
-                                            }
                                         }
 
                                         BaseItemKind.BOX_SET -> {
@@ -321,16 +311,6 @@ data class BaseItem(
                     } else {
                         Destination.MediaItem(this)
                     }
-                }
-
-                BaseItemKind.AUDIO -> {
-                    data.albumId?.let { albumId ->
-                        Destination.MediaItem(
-                            itemId = albumId,
-                            type = BaseItemKind.MUSIC_ALBUM,
-                            initialSongId = id,
-                        )
-                    } ?: Destination.MediaItem(this)
                 }
 
                 else -> {

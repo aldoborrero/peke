@@ -3,14 +3,11 @@
     <string name="app_name_long" translatable="false">Peke for Jellyfin</string>
 
     <string name="about">About</string>
-    <string name="active_recordings">Active Recordings</string>
     <string name="add_favorite">Favorite</string>
     <string name="audio">Audio</string>
     <string name="birthplace">Birthplace</string>
     <string name="bitrate">Bitrate</string>
     <string name="born">Born</string>
-    <string name="cancel_recording">Cancel Recording</string>
-    <string name="cancel_series_recording">Cancel Series Recording</string>
     <string name="cancel">Cancel</string>
     <string name="chapters">Chapters</string>
     <string name="choose_stream">Choose %1$s</string>
@@ -76,7 +73,6 @@
     <string name="no_data">No data</string>
     <string name="no_results">No results</string>
     <string name="no_servers_found">No servers found</string>
-    <string name="no_scheduled_recordings">No scheduled recordings</string>
     <string name="no_update_available">No update available</string>
     <string name="none">None</string>
     <string name="only_forced_subtitles">Only Forced Subtitles</string>
@@ -98,11 +94,8 @@
     <string name="recap">Recap</string>
     <string name="recently_added_in">Recently added in %1$s</string>
     <string name="recently_added">Recently added</string>
-    <string name="recently_recorded">Recently Recorded</string>
     <string name="recently_released">Recently Released</string>
     <string name="recommended">Recommended</string>
-    <string name="record_program">Record Program</string>
-    <string name="record_series">Record Series</string>
     <string name="remove_favorite">Unfavorite</string>
     <string name="restart">Restart</string>
     <string name="resume">Resume</string>
@@ -148,8 +141,6 @@
     <string name="time_left">%1$s left</string>
     <string name="top_unwatched">Top Rated Unwatched</string>
     <string name="trailers_title">Trailers</string>
-    <string name="tv_dvr_schedule">DVR Schedule</string>
-    <string name="tv_guide">Guide</string>
     <string name="tv_season">Season</string>
     <string name="tv_seasons">Seasons</string>
     <string name="season_episode_number">S%1$d E%2$d</string>
@@ -474,36 +465,15 @@
     <string name="hdr_subtitle_style">HDR subtitle style</string>
     <string name="image_subtitle_opacity">Image subtitle opacity</string>
 
-    <string name="brightness">Brightness</string>
-    <string name="contrast">Contrast</string>
-    <string name="saturation">Saturation</string>
-    <string name="hue">Hue</string>
     <string name="red">Red</string>
     <string name="green">Green</string>
     <string name="blue">Blue</string>
-    <string name="blur">Blur</string>
-    <string name="save_for_album">Save for album</string>
-    <string name="play_slideshow">Play slideshow</string>
-    <string name="stop_slideshow">Stop slideshow</string>
-    <string name="slideshow_at_beginning">At beginning</string>
-    <string name="no_more_images">No more photos</string>
-    <string name="rotate_left">Rotate left</string>
-    <string name="rotate_right">Rotate right</string>
-    <string name="zoom_in">Zoom in</string>
-    <string name="zoom_out">Zoom out</string>
-    <string name="slideshow_duration">Slideshow duration</string>
-    <string name="play_videos_during_slideshow">Play videos during slideshow</string>
     <string name="send_media_info_log_to_server">Send media info log to server</string>
     <string name="no_limit">No limit</string>
     <string name="max_days_next_up">Max days in Next Up</string>
     <string name="albums">Albums</string>
     <string name="artists">Artists</string>
     <string name="songs">Songs</string>
-    <string name="go_to_artist">Go to artist</string>
-    <string name="now_playing">Now playing</string>
-    <string name="instant_mix">Instant mix</string>
-    <string name="go_to_album">Go to album</string>
-    <string name="add_to_queue">Add to queue</string>
 
     <string name="add_row">Add row</string>
     <string name="genres_in">Genres in %1$s</string>
@@ -701,7 +671,6 @@
     <string-array name="screensaver_item_types">
         <item>@string/movies_title</item>
         <item>@string/tv_shows_title</item>
-        <item>@string/photos</item>
     </string-array>
 
     <string-array name="display_toggle_types">
@@ -731,18 +700,8 @@
     <string name="artist">Artist</string>
     <string name="album_artist">Album artist</string>
     <string name="album">Album</string>
-    <string name="popular_songs">Popular songs</string>
-    <string name="play_next">Play next</string>
     <string name="music_videos">Music videos</string>
-    <string name="lyrics">Lyrics</string>
-    <string name="hide_lyrics">Hide lyrics</string>
-    <string name="show_lyrics">Show lyrics</string>
-    <string name="song_has_lyrics">Song has lyrics</string>
-    <string name="remove_from_queue">Remove from queue</string>
-    <string name="show_album_cover">Show album cover</string>
-    <string name="show_visualizer">Show visualizer</string>
     <string name="show_backdrop">Show backdrop</string>
-    <string name="play_as_type">Play as?</string>
     <string name="continue_string">Continue</string>
     <string name="separate_types">Separate types</string>
     <string name="prefer_logos">Prefer showing logos for titles</string>
@@ -842,7 +801,6 @@
     <string name="user_views">User views</string>
     <string name="books">Books</string>
     <string name="audio_books">Audio books</string>
-    <string name="appears_on">Appears on</string>
     <string name="dim_after_delay">Dim screen after delay</string>
     <string name="dim_percentage">Dim percentage</string>
     <string name="dim_screen">Dim screen</string>
@@ -1123,7 +1081,6 @@
     <string name="playback_next">Next</string>
     <string name="playback_rewind">Rewind</string>
     <string name="playback_fast_forward">Fast forward</string>
-    <string name="playback_stop">Stop</string>
     <string name="kids_in_a_row">Episode %1$d of %2$d in a row</string>
     <!-- 013: keep watching episodes -->
     <string name="kids_episode_short">Ep. %1$d</string>

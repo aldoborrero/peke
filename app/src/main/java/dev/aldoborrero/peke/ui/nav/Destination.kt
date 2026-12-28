@@ -70,15 +70,9 @@ sealed class Destination(
         val itemId: UUID,
         val type: BaseItemKind,
         val collectionType: CollectionType? = null,
-        val initialSongId: UUID? = null,
     ) : Destination() {
         constructor(item: BaseItem) : this(item.id, item.type, item.data.collectionType)
     }
-
-    @Serializable
-    data class Recordings(
-        val itemId: UUID,
-    ) : Destination()
 
     @Serializable
     data class Playback(
@@ -129,20 +123,7 @@ sealed class Destination(
     ) : Destination(false)
 
     @Serializable
-    data class Slideshow(
-        val parentId: UUID,
-        val index: Int,
-        val filter: CollectionFolderFilter,
-        val sortAndDirection: SortAndDirection,
-        val recursive: Boolean,
-        val startSlideshow: Boolean,
-    ) : Destination(true)
-
-    @Serializable
     data object Favorites : Destination(false)
-
-    @Serializable
-    data object NowPlaying : Destination(true)
 
     @Serializable
     data object KidRules : Destination(true)

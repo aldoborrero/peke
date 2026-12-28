@@ -64,7 +64,6 @@ import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.ui.cards.GridCard
 import dev.aldoborrero.peke.ui.cards.ItemRow
 import dev.aldoborrero.peke.ui.cards.ItemRowTitle
-import dev.aldoborrero.peke.ui.components.ExpandableFaButton
 import dev.aldoborrero.peke.ui.components.ExpandablePlayButton
 import dev.aldoborrero.peke.ui.components.SearchEditTextBox
 import dev.aldoborrero.peke.ui.components.VoiceSearchButton
@@ -448,7 +447,6 @@ fun SearchPage(
         val onDismissRequest = { showProgramDialog = false }
         ProgramDialog(
             state = programDialogState.loading,
-            canRecord = true,
             onDismissRequest = onDismissRequest,
             onWatch = {
                 onDismissRequest.invoke()
@@ -463,20 +461,6 @@ fun SearchPage(
                 } else {
                     Toast.makeText(context, "Program has no channel ID", Toast.LENGTH_LONG).show()
                 }
-            },
-            onRecord = { program, series ->
-                viewModel.record(
-                    programId = program.id,
-                    series = series,
-                )
-                onDismissRequest.invoke()
-            },
-            onCancelRecord = { program, series ->
-                viewModel.cancelRecording(
-                    series = series,
-                    timerId = if (series) program.data.seriesTimerId else program.data.timerId,
-                )
-                onDismissRequest.invoke()
             },
         )
     }

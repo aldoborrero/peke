@@ -318,17 +318,12 @@ enum class ViewOptionsType {
 val BaseItemKind.defaultViewOptions: ViewOptions
     get() =
         when (this) {
-            BaseItemKind.AUDIO,
-            BaseItemKind.MUSIC_ALBUM,
-            BaseItemKind.MUSIC_ARTIST,
             BaseItemKind.PLAYLIST,
             -> ViewOptionsSquare
 
             BaseItemKind.EPISODE,
             BaseItemKind.VIDEO,
             BaseItemKind.MUSIC_VIDEO,
-            BaseItemKind.PHOTO,
-            BaseItemKind.PHOTO_ALBUM,
             BaseItemKind.TV_CHANNEL,
             BaseItemKind.LIVE_TV_CHANNEL,
             BaseItemKind.PROGRAM,

@@ -26,7 +26,6 @@ import dev.aldoborrero.peke.kids.timer.AddTimeSteps
 import dev.aldoborrero.peke.kids.timer.BonusResult
 import dev.aldoborrero.peke.kids.timer.KidsTimeLimits
 import dev.aldoborrero.peke.kids.timer.TodayChange
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.SetupDestination
 import dev.aldoborrero.peke.services.SetupNavigationManager
 import dev.aldoborrero.peke.services.hilt.DefaultCoroutineScope
@@ -172,7 +171,6 @@ class KidsParentGateViewModel
         grownUpSessions: GrownUpSessions,
         tvSetupRepository: TvSetupRepository,
         private val serverRepository: ServerRepository,
-        private val musicService: MusicService,
         private val addTimeAmount: AddTimeAmount,
         val notices: GrownUpNotices,
         private val kidAvatars: KidAvatars,
@@ -578,11 +576,7 @@ class KidsParentGateViewModel
          */
         fun switchKid() {
             parentLockService.grantPick()
-            appScope.launch {
-                // As when switching from the sidebar: the kid's music doesn't carry on behind the picker
-                musicService.stopIfStarted()
-                setupNavigationManager.navigateTo(SetupDestination.KidsPicker)
-            }
+            setupNavigationManager.navigateTo(SetupDestination.KidsPicker)
         }
 
         /**

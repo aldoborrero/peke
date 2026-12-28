@@ -1,9 +1,7 @@
 package dev.aldoborrero.peke.services
 
 import android.content.Context
-import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
-import dev.aldoborrero.peke.data.model.ServerUserConfig
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.InterfacePreferences
 import dev.aldoborrero.peke.ui.successResponse
@@ -27,7 +25,6 @@ import org.jellyfin.sdk.api.operations.LibraryApi
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.UserPolicy
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
@@ -38,13 +35,12 @@ class MediaManagementServiceTest {
 
     private val mockContext = mockk<Context>()
     private val mockApiClient = mockk<ApiClient>()
-    private val mockServerRepository = mockk<ServerRepository>()
     private val mockUserPreferencesService = mockk<UserPreferencesService>()
 
     private val mockLibraryApi = mockk<LibraryApi>()
 
     private val mediaManagementService =
-        MediaManagementService(mockContext, mockApiClient, mockServerRepository, mockUserPreferencesService)
+        MediaManagementService(mockContext, mockApiClient, mockUserPreferencesService)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Before
@@ -86,24 +82,6 @@ class MediaManagementServiceTest {
             ),
         )
 
-    private val userWithLiveTv =
-        ServerUserConfig(
-            id = UUID.randomUUID(),
-            policy =
-                mockk<UserPolicy> {
-                    every { enableLiveTvManagement } returns true
-                },
-        )
-
-    private val userWithoutLiveTv =
-        ServerUserConfig(
-            id = UUID.randomUUID(),
-            policy =
-                mockk<UserPolicy> {
-                    every { enableLiveTvManagement } returns false
-                },
-        )
-
     private val prefsEnabled =
         AppPreferences
             .newBuilder()
@@ -136,18 +114,12 @@ class MediaManagementServiceTest {
     }
 
     @Test
-    fun `Test canDelete recording`() {
-        every { mockServerRepository.currentUserDto } returns userWithLiveTv
-        Assert.assertTrue(mediaManagementService.canDelete(recording, prefsEnabled))
-        Assert.assertFalse(mediaManagementService.canDelete(recording, prefsDisabled))
-    }
-
-    @Test
-    fun `Test canDelete recording no permission`() {
-        every { mockServerRepository.currentUserDto } returns userWithoutLiveTv
-        Assert.assertFalse(mediaManagementService.canDelete(recording, prefsEnabled))
-        Assert.assertFalse(mediaManagementService.canDelete(recording, prefsDisabled))
-    }
+    fun `recordings cannot be deleted even when media management is enabled`() =
+        runTest {
+            Assert.assertFalse(mediaManagementService.canDelete(recording, prefsEnabled))
+            Assert.assertTrue(mediaManagementService.deleteItem(recording) is DeleteResult.Error)
+            coVerify(exactly = 0) { mockLibraryApi.deleteItem(any()) }
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test

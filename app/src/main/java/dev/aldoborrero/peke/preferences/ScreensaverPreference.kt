@@ -156,17 +156,21 @@ object ScreensaverPreference {
             },
         )
 
+    private val videoTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+
+    // Older versions also stored photos. An empty Jellyfin filter would match every type.
+    internal fun videoTypesFor(saved: List<String>): List<BaseItemKind> =
+        videoTypes.filter { it.serialName in saved }.ifEmpty { videoTypes }
+
     val ItemTypes =
         AppMultiChoicePreference<AppPreferences, BaseItemKind>(
             title = R.string.include_types,
             summary = R.string.include_types_summary,
-            defaultValue = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-            allValues = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.PHOTO),
+            defaultValue = videoTypes,
+            allValues = videoTypes,
             displayValues = R.array.screensaver_item_types,
             getter = {
-                it.interfacePreferences.screensaverPreference.itemTypesList.map { type ->
-                    BaseItemKind.fromName(type)
-                }
+                videoTypesFor(it.interfacePreferences.screensaverPreference.itemTypesList)
             },
             setter = { prefs, value ->
                 prefs.updateScreensaverPreferences {

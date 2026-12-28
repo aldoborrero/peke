@@ -222,7 +222,6 @@ fun TvGuideGrid(
                 val onDismissRequest = { showItemDialog = null }
                 ProgramDialog(
                     state = programDialogState,
-                    canRecord = true,
                     onDismissRequest = onDismissRequest,
                     onWatch = {
                         onDismissRequest.invoke()
@@ -239,20 +238,6 @@ fun TvGuideGrid(
                                 .makeText(context, "Program has no channel ID", Toast.LENGTH_LONG)
                                 .show()
                         }
-                    },
-                    onRecord = { program, series ->
-                        viewModel.record(
-                            programId = program.id,
-                            series = series,
-                        )
-                        onDismissRequest.invoke()
-                    },
-                    onCancelRecord = { program, series ->
-                        viewModel.cancelRecording(
-                            series = series,
-                            timerId = if (series) program.data.seriesTimerId else program.data.timerId,
-                        )
-                        onDismissRequest.invoke()
                     },
                 )
             }

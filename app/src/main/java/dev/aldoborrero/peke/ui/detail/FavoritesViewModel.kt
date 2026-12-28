@@ -49,7 +49,6 @@ import dev.aldoborrero.peke.util.ApiRequestPager
 import dev.aldoborrero.peke.util.BlockingList
 import dev.aldoborrero.peke.util.DataLoadingState
 import dev.aldoborrero.peke.util.ExceptionHandler
-import dev.aldoborrero.peke.util.GetArtistsHandler
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import dev.aldoborrero.peke.util.GetPersonsHandler
 import dev.aldoborrero.peke.util.LoadingState
@@ -65,7 +64,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.request.GetArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import timber.log.Timber
@@ -363,19 +361,6 @@ class FavoritesViewModel
                 overwriteIncludeTypes = false,
             )
 
-        private fun createGetArtistsRequest(
-            filter: GetItemsFilter,
-            sortAndDirection: SortAndDirection,
-        ): GetArtistsRequest =
-            filter.applyTo(
-                GetArtistsRequest(
-                    isFavorite = true,
-                    fields = SlimItemFields,
-                    sortBy = listOf(sortAndDirection.sort),
-                    sortOrder = listOf(sortAndDirection.direction),
-                ),
-            )
-
         private fun createGetPersonsRequest(filter: GetItemsFilter): GetPersonsRequest =
             filter.applyTo(
                 GetPersonsRequest(
@@ -390,11 +375,6 @@ class FavoritesViewModel
             sortAndDirection: SortAndDirection,
         ): ApiRequestPager<*> =
             when (type) {
-                BaseItemKind.MUSIC_ARTIST -> {
-                    val request = createGetArtistsRequest(filter, sortAndDirection)
-                    ApiRequestPager(api, request, GetArtistsHandler, viewModelScope, pageSize = 50)
-                }
-
                 BaseItemKind.PERSON -> {
                     val request = createGetPersonsRequest(filter)
                     ApiRequestPager(api, request, GetPersonsHandler, viewModelScope, pageSize = 50)
@@ -659,20 +639,6 @@ class FavoritesViewModel
             override suspend fun positionOfLetter(letter: Char): Int? =
                 collectionStateFor(type)?.let { collectionState ->
                     when (type) {
-                        BaseItemKind.MUSIC_ARTIST -> {
-                            val request =
-                                createGetArtistsRequest(
-                                    collectionState.filter,
-                                    collectionState.sortAndDirection,
-                                ).copy(
-                                    enableUserData = false,
-                                    nameLessThan = letter.toString(),
-                                    limit = 0,
-                                    enableTotalRecordCount = true,
-                                )
-                            GetArtistsHandler.execute(api, request).content.totalRecordCount
-                        }
-
                         BaseItemKind.PERSON -> {
                             null
                         }

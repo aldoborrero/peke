@@ -52,7 +52,6 @@ val BaseItemKind.playable: Boolean
             BaseItemKind.TV_PROGRAM,
             -> true
 
-            // TODO add support for these eventually
             BaseItemKind.AUDIO_BOOK,
             BaseItemKind.AUDIO,
             BaseItemKind.CHANNEL,
@@ -86,16 +85,14 @@ val BaseItemKind.playable: Boolean
 
 fun getTypeFor(collectionType: CollectionType): BaseItemKind? =
     when (collectionType) {
-        CollectionType.UNKNOWN -> null
+        CollectionType.MUSIC, CollectionType.PHOTOS, CollectionType.UNKNOWN -> null
         CollectionType.MOVIES -> BaseItemKind.MOVIE
         CollectionType.TVSHOWS -> BaseItemKind.SERIES
-        CollectionType.MUSIC -> BaseItemKind.AUDIO
         CollectionType.MUSICVIDEOS -> BaseItemKind.MUSIC_VIDEO
         CollectionType.TRAILERS -> BaseItemKind.TRAILER
         CollectionType.HOMEVIDEOS -> BaseItemKind.VIDEO
         CollectionType.BOXSETS -> BaseItemKind.BOX_SET
         CollectionType.BOOKS -> BaseItemKind.BOOK
-        CollectionType.PHOTOS -> BaseItemKind.PHOTO_ALBUM
         CollectionType.LIVETV -> BaseItemKind.LIVE_TV_CHANNEL
         CollectionType.PLAYLISTS -> BaseItemKind.PLAYLIST
         CollectionType.FOLDERS -> BaseItemKind.FOLDER

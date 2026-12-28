@@ -27,7 +27,6 @@ import dev.aldoborrero.peke.preferences.updatePlaybackPreferences
 import dev.aldoborrero.peke.services.DatePlayedService
 import dev.aldoborrero.peke.services.DeviceProfileService
 import dev.aldoborrero.peke.services.ImageUrlService
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.PlayerCreation
 import dev.aldoborrero.peke.services.PlayerFactory
@@ -43,7 +42,6 @@ import dev.aldoborrero.peke.test.TestTracks
 import dev.aldoborrero.peke.test.movie
 import dev.aldoborrero.peke.test.playlist
 import dev.aldoborrero.peke.ui.nav.Destination
-import dev.aldoborrero.peke.ui.successQueryResult
 import dev.aldoborrero.peke.ui.successResponse
 import dev.aldoborrero.peke.util.LoadingState
 import dev.aldoborrero.peke.util.PekeDispatchers
@@ -115,7 +113,6 @@ class PlaybackViewModelTests {
     private val mockUserPreferencesService = mockk<UserPreferencesService>(relaxed = true)
     private val mockImageUrlService = mockk<ImageUrlService>(relaxed = true)
     private val mockScreensaverService = mockk<ScreensaverService>(relaxed = true)
-    private val mockMusicService = mockk<MusicService>(relaxed = true)
 
     private val mockUserLibraryApi = mockk<UserLibraryApi>()
     private val mockMediaInfoApi = mockk<MediaInfoApi>()
@@ -144,7 +141,6 @@ class PlaybackViewModelTests {
             userPreferencesService = mockUserPreferencesService,
             imageUrlService = mockImageUrlService,
             screensaverService = mockScreensaverService,
-            musicService = mockMusicService,
             kidsModeService =
                 mockk {
                     every { state } returns kidsState

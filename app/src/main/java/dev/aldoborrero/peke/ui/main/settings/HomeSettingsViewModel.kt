@@ -32,7 +32,6 @@ import dev.aldoborrero.peke.services.HomeSettingsService
 import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.UnsupportedHomeSettingsVersionException
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.getRecentlyAddedTitle
 import dev.aldoborrero.peke.services.hilt.IoCoroutineScope
 import dev.aldoborrero.peke.services.tvAccess
 import dev.aldoborrero.peke.services.viewOptionsForCollectionType
@@ -354,15 +353,6 @@ class HomeSettingsViewModel
                                 id = id,
                                 title = title,
                                 config = TvPrograms(),
-                            )
-                        }
-
-                        LibraryRowType.RECENTLY_RECORDED -> {
-                            val title = getRecentlyAddedTitle(library.name)
-                            HomeRowConfigDisplay(
-                                id = id,
-                                title = title,
-                                config = RecentlyAdded(library.itemId),
                             )
                         }
 
@@ -719,10 +709,6 @@ class HomeSettingsViewModel
                                     val collectionType = getCollectionType(it.config.parentId)
                                     val viewOptions = preset.getByCollectionType(collectionType)
                                     it.config.updateViewOptions(viewOptions)
-                                }
-
-                                is HomeRowConfig.Recordings -> {
-                                    it.config.updateViewOptions(preset.tvLibrary)
                                 }
 
                                 is Suggestions -> {

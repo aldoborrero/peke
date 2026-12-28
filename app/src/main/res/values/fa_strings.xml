@@ -10,12 +10,8 @@
     <string name="fa_circle_play" translatable="false">&#xf144;</string>
     <string name="fa_image" translatable="false">&#xf03e;</string>
     <string name="fa_images" translatable="false">&#xf302;</string>
-    <string name="fa_rotate_right" translatable="false">&#xf2f9;</string>
-    <string name="fa_rotate_left" translatable="false">&#xf2ea;</string>
     <string name="fa_arrows_rotate" translatable="false">&#xf021;</string>
     <string name="fa_arrow_right_arrow_left" translatable="false">&#xf0ec;</string>
-    <string name="fa_magnifying_glass_plus" translatable="false">&#xf00e;</string>
-    <string name="fa_magnifying_glass_minus" translatable="false">&#xf010;</string>
     <string name="fa_caret_up" translatable="false">&#xf0d8;</string>
     <string name="fa_caret_down" translatable="false">&#xf0d7;</string>
     <string name="fa_caret_left" translatable="false">&#xf0d9;</string>
@@ -35,7 +31,6 @@
     <string name="fa_house" translatable="false">&#xf015;</string>
     <string name="fa_closed_captioning" translatable="false">&#xf20a;</string>
     <string name="fa_tv" translatable="false">&#xf26c;</string>
-    <string name="fa_music" translatable="false">&#xf001;</string>
     <string name="fa_eye" translatable="false">&#xf06e;</string>
     <string name="fa_eye_slash" translatable="false">&#xf070;</string>
     <string name="fa_arrow_left_arrow_right" translatable="false">&#xf0ec;</string>
@@ -56,9 +51,6 @@
     <string name="fa_check" translatable="false">&#xf00c;</string>
     <string name="fa_cloud_arrow_up" translatable="false">&#xf0ee;</string>
     <string name="fa_cloud_arrow_down" translatable="false">&#xf0ed;</string>
-    <string name="fa_compass" translatable="false">&#xf14e;</string>
-    <string name="fa_repeat" translatable="false">&#xf363;</string>
-    <string name="fa_compact_disc" translatable="false">&#xf51f;</string>
     <string name="fa_xmark" translatable="false">&#xf00d;</string>
     <string name="fa_dice" translatable="false">&#xf522;</string>
     <string name="fa_circle_xmark" translatable="false">&#xf057;</string>

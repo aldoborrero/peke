@@ -133,11 +133,6 @@ fun Program(
                 }
             }
         }
-        RecordingMarker(
-            isRecording = program.isRecording,
-            isSeriesRecording = program.isSeriesRecording,
-            modifier = Modifier.align(Alignment.BottomEnd),
-        )
     }
 }
 

@@ -60,7 +60,6 @@ import dev.aldoborrero.peke.preferences.enabled
 import dev.aldoborrero.peke.services.DatePlayedService
 import dev.aldoborrero.peke.services.DeviceProfileService
 import dev.aldoborrero.peke.services.ImageUrlService
-import dev.aldoborrero.peke.services.MusicService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.PlayerAudioFocus
 import dev.aldoborrero.peke.services.PlayerFactory
@@ -172,7 +171,6 @@ class PlaybackViewModel
         private val userPreferencesService: UserPreferencesService,
         private val imageUrlService: ImageUrlService,
         private val screensaverService: ScreensaverService,
-        private val musicService: MusicService,
         private val kidsModeService: KidsModeService,
         private val kidsAllowanceService: KidsAllowanceService,
         @Assisted private val destination: Destination,
@@ -313,7 +311,6 @@ class PlaybackViewModel
          * Initialize from the UI to start playback
          */
         private suspend fun init() {
-            musicService.stop()
             _state.update { it.copy(nextUp = null) }
             this.preferences = userPreferencesService.getCurrent()
             if (preferences.appPreferences.playbackPreferences.refreshRateSwitching) {

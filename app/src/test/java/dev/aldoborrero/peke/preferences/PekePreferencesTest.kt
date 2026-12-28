@@ -3,6 +3,7 @@ package dev.aldoborrero.peke.preferences
 import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.kids.ui.isGrownUp
 import dev.aldoborrero.peke.ui.preferences.PreferenceGroup
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +15,13 @@ class PekePreferencesTest {
      * Everything Settings shows, in all its sections (spec 021 D8)
      */
     private val shown = PekeSettingsSection.entries.flatMap { section -> section.groups.flatMap { it.all() } }
+
+    @Test
+    fun legacyPhotosNeverMakeTheScreensaverRequestUnfilteredMedia() {
+        val photo = BaseItemKind.PHOTO.serialName
+        assertEquals(listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES), ScreensaverPreference.videoTypesFor(listOf(photo)))
+        assertEquals(listOf(BaseItemKind.SERIES), ScreensaverPreference.videoTypesFor(listOf(photo, BaseItemKind.SERIES.serialName)))
+    }
 
     @Test
     fun grownUpsGetThePlaybackSwitchesAndSetupSettings() {
@@ -47,8 +55,6 @@ class PekePreferencesTest {
                 AppPreference.DisplayTogglesPref,
                 AppPreference.ShowLogos,
                 AppPreference.BackdropStylePref,
-                AppPreference.SlideshowDuration,
-                AppPreference.SlideshowPlayVideos,
                 AppPreference.RememberSelectedTab,
                 AppPreference.ShowNextUpTiming,
                 AppPreference.UserProfileSettings,

@@ -46,7 +46,6 @@ import dev.aldoborrero.peke.kids.setup.TvLauncher
 import dev.aldoborrero.peke.kids.setup.TvSetupRepository
 import dev.aldoborrero.peke.kids.setup.TvState
 import dev.aldoborrero.peke.kids.timer.KidsAllowanceService
-import dev.aldoborrero.peke.kids.timer.KidsMusicGuard
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.services.AppUpgradeHandler
 import dev.aldoborrero.peke.services.AppVisibility
@@ -169,9 +168,6 @@ class MainActivity : AppCompatActivity() {
     lateinit var kidsAllowanceService: KidsAllowanceService
 
     @Inject
-    lateinit var kidsMusicGuard: KidsMusicGuard
-
-    @Inject
     lateinit var kidsLiveTvService: KidsLiveTvService
 
     @Inject
@@ -201,7 +197,6 @@ class MainActivity : AppCompatActivity() {
         lifecycle.addObserver(kidsPluginService)
         lifecycle.addObserver(kidsAllowanceService)
         lifecycle.addObserver(kidsModeService)
-        lifecycle.addObserver(kidsMusicGuard)
         if (savedInstanceState == null) lifecycleScope.launch { kidsDataCleaner.sweep() }
 
         // Whose pages the saved back stack holds: opening anyone else starts them from their home (C12)
@@ -599,5 +594,4 @@ class MainActivityViewModel
 private val Destination?.isPlayback: Boolean
     get() =
         this is Destination.Playback ||
-            this is Destination.PlaybackList ||
-            this is Destination.Slideshow
+            this is Destination.PlaybackList

@@ -10,6 +10,7 @@ import dev.aldoborrero.peke.data.model.GetItemsFilter
 import dev.aldoborrero.peke.data.model.Playlist
 import dev.aldoborrero.peke.data.model.PlaylistInfo
 import dev.aldoborrero.peke.data.model.PlaylistItem
+import dev.aldoborrero.peke.kids.KidsItemTypes
 import dev.aldoborrero.peke.ui.DetailItemFields
 import dev.aldoborrero.peke.ui.PlaylistItemFields
 import dev.aldoborrero.peke.ui.components.baseItemKinds
@@ -137,6 +138,7 @@ class PlaylistCreator
                     GetItemsRequest(
                         userId = serverRepository.currentUser?.id,
                         parentId = playlistId,
+                        excludeItemTypes = KidsItemTypes.EXCLUDED,
                         fields = DetailItemFields,
                         startIndex = startIndex,
                         limit = Playlist.MAX_SIZE,
@@ -146,7 +148,7 @@ class PlaylistCreator
                     ),
                 )
             val items = GetItemsRequestHandler.execute(api, request).content.items
-            return Playlist(items.convertAndAddParts())
+            return Playlist(items.filterNot { it.type in KidsItemTypes.EXCLUDED }.convertAndAddParts())
         }
 
         private suspend fun createFromCollection(
@@ -363,8 +365,6 @@ class PlaylistCreator
 //                BaseItemKind.FOLDER -> TODO()
 //                BaseItemKind.GENRE -> TODO()
 //                BaseItemKind.MANUAL_PLAYLISTS_FOLDER -> TODO()
-//                BaseItemKind.MUSIC_ALBUM -> TODO()
-//                BaseItemKind.MUSIC_ARTIST -> TODO()
 
                 else -> {
                     PlaylistCreationResult.Error(null, "Unsupported type: ${item.type}")
@@ -388,19 +388,15 @@ class PlaylistCreator
             }
 
         /**
-         * Get the playlists on the server for a given media type
+         * Only offer video playlists and untyped lists (including empty ones).
          */
-        suspend fun getServerPlaylists(
-            query: String,
-            mediaType: MediaType?,
-        ): List<PlaylistInfo> {
+        suspend fun getServerPlaylists(query: String): List<PlaylistInfo> {
             val userId =
                 serverRepository.currentUser?.id ?: throw IllegalStateException("No user found")
             val request =
                 GetItemsRequest(
                     searchTerm = query.takeIf { it.isNotBlank() },
                     includeItemTypes = listOf(BaseItemKind.PLAYLIST),
-                    mediaTypes = mediaType?.let { listOf(mediaType) },
                     recursive = true,
                     limit = 25,
                     sortBy = listOf(ItemSortBy.DATE_LAST_CONTENT_ADDED),
@@ -408,6 +404,7 @@ class PlaylistCreator
                 )
             val playlists = GetItemsRequestHandler.execute(api, request).content.items
             return playlists
+                .filter { it.mediaType == MediaType.VIDEO || it.mediaType == MediaType.UNKNOWN }
                 .mapNotNull { playlist ->
                     try {
                         val response = api.playlistsApi.getPlaylistUser(playlist.id, userId).content
@@ -429,11 +426,6 @@ class PlaylistCreator
                         }
                     }
                 }
-//                .sortedWith(
-//                    compareBy<PlaylistInfo> {
-//                        SearchRelevance.score(it.name, BaseItemKind.PLAYLIST, query)
-//                    }.thenBy { it.name },
-//                )
         }
 
         suspend fun createServerPlaylist(

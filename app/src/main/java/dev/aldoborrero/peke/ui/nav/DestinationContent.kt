@@ -21,18 +21,13 @@ import dev.aldoborrero.peke.kids.ui.isGrownUp
 import dev.aldoborrero.peke.kids.ui.rules.KidRulesPage
 import dev.aldoborrero.peke.kids.ui.stats.KidStatsPage
 import dev.aldoborrero.peke.preferences.UserPreferences
-import dev.aldoborrero.peke.ui.components.ErrorMessage
 import dev.aldoborrero.peke.ui.components.ItemGrid
 import dev.aldoborrero.peke.ui.components.LicenseInfo
 import dev.aldoborrero.peke.ui.data.MovieSortOptions
 import dev.aldoborrero.peke.ui.data.rememberSortOptions
 import dev.aldoborrero.peke.ui.detail.CollectionFolderGeneric
-import dev.aldoborrero.peke.ui.detail.CollectionFolderLiveTv
 import dev.aldoborrero.peke.ui.detail.CollectionFolderMovie
-import dev.aldoborrero.peke.ui.detail.CollectionFolderMusic
-import dev.aldoborrero.peke.ui.detail.CollectionFolderPhotoAlbum
 import dev.aldoborrero.peke.ui.detail.CollectionFolderPlaylist
-import dev.aldoborrero.peke.ui.detail.CollectionFolderRecordings
 import dev.aldoborrero.peke.ui.detail.CollectionFolderTv
 import dev.aldoborrero.peke.ui.detail.DebugPage
 import dev.aldoborrero.peke.ui.detail.FavoritesPage
@@ -41,11 +36,8 @@ import dev.aldoborrero.peke.ui.detail.PersonPage
 import dev.aldoborrero.peke.ui.detail.PlaylistDetails
 import dev.aldoborrero.peke.ui.detail.collection.CollectionDetails
 import dev.aldoborrero.peke.ui.detail.episode.EpisodeDetails
+import dev.aldoborrero.peke.ui.detail.livetv.TvGuideGrid
 import dev.aldoborrero.peke.ui.detail.movie.MovieDetails
-import dev.aldoborrero.peke.ui.detail.music.AlbumDetailsPage
-import dev.aldoborrero.peke.ui.detail.music.ArtistDetailsPage
-import dev.aldoborrero.peke.ui.detail.music.NowPlayingPage
-import dev.aldoborrero.peke.ui.detail.music.SongDetailsPage
 import dev.aldoborrero.peke.ui.detail.series.SeriesDetails
 import dev.aldoborrero.peke.ui.detail.series.SeriesOverview
 import dev.aldoborrero.peke.ui.main.HomePage
@@ -56,9 +48,6 @@ import dev.aldoborrero.peke.ui.preferences.PreferencesPage
 import dev.aldoborrero.peke.ui.preferences.subtitle.SubtitleStylePage
 import dev.aldoborrero.peke.ui.preferences.user.UserProfilePreferencesPage
 import dev.aldoborrero.peke.ui.search.SearchPage
-import dev.aldoborrero.peke.ui.slideshow.SlideshowPage
-import dev.aldoborrero.peke.ui.util.LocalInterfaceCustomization
-import dev.aldoborrero.peke.ui.util.RestrictedFeature
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import timber.log.Timber
@@ -286,44 +275,6 @@ internal fun DestinationPage(
                     )
                 }
 
-                BaseItemKind.PHOTO_ALBUM -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    CollectionFolderPhotoAlbum(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        recursive = false,
-                        modifier = modifier,
-                    )
-                }
-
-                BaseItemKind.MUSIC_ALBUM -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    AlbumDetailsPage(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        initialSongId = destination.initialSongId,
-                        modifier = modifier,
-                    )
-                }
-
-                BaseItemKind.MUSIC_ARTIST -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    ArtistDetailsPage(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        modifier = modifier,
-                    )
-                }
-
-                BaseItemKind.AUDIO -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    SongDetailsPage(
-                        preferences = preferences,
-                        itemId = destination.itemId,
-                        modifier = modifier,
-                    )
-                }
-
                 else -> {
                     Timber.w("Unsupported item type: ${destination.type}")
                     Text("Unsupported item type: ${destination.type}", modifier)
@@ -360,20 +311,6 @@ internal fun DestinationPage(
             )
         }
 
-        is Destination.Recordings -> {
-            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-            if (LocalInterfaceCustomization.current.allows(RestrictedFeature.LIVE_TV_RECORDINGS)) {
-                CollectionFolderRecordings(
-                    preferences,
-                    destination.itemId,
-                    false,
-                    modifier,
-                )
-            } else {
-                ErrorMessage(stringResource(R.string.kids_not_available), null, modifier)
-            }
-        }
-
         is Destination.ItemGrid<*> -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             ItemGrid(
@@ -383,22 +320,12 @@ internal fun DestinationPage(
             )
         }
 
-        is Destination.Slideshow -> {
-            SlideshowPage(
-                slideshow = destination,
-            )
-        }
-
         Destination.Favorites -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             FavoritesPage(
                 preferences = preferences,
                 modifier = modifier,
             )
-        }
-
-        Destination.NowPlaying -> {
-            NowPlayingPage(modifier)
         }
 
         Destination.UpdateApp -> {
@@ -472,32 +399,18 @@ fun CollectionFolder(
         }
 
         CollectionType.LIVETV -> {
-            CollectionFolderLiveTv(
+            TvGuideGrid(
                 preferences = preferences,
-                destination = destination,
-                modifier = modifier,
+                onRowPosition = {},
+                modifier = modifier.fillMaxSize(),
             )
         }
 
-        CollectionType.MUSIC -> {
-            CollectionFolderMusic(
-                preferences,
-                destination,
-                modifier,
-            )
+        CollectionType.MUSIC, CollectionType.PHOTOS -> {
+            Text(stringResource(R.string.kids_not_available), modifier)
         }
 
         CollectionType.HOMEVIDEOS,
-        CollectionType.PHOTOS,
-        -> {
-            CollectionFolderPhotoAlbum(
-                preferences = preferences,
-                itemId = destination.itemId,
-                recursive = recursiveOverride ?: false,
-                modifier = modifier,
-            )
-        }
-
         CollectionType.MUSICVIDEOS,
         CollectionType.BOOKS,
         -> {

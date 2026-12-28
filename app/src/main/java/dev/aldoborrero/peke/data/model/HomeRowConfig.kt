@@ -118,17 +118,6 @@ sealed interface HomeRowConfig {
     }
 
     /**
-     * Currently recording
-     */
-    @Serializable
-    @SerialName("Recordings")
-    data class Recordings(
-        override val viewOptions: HomeRowViewOptions = HomeRowViewOptions(),
-    ) : HomeRowConfig {
-        override fun updateViewOptions(viewOptions: HomeRowViewOptions): Recordings = this.copy(viewOptions = viewOptions)
-    }
-
-    /**
      * Programs on now/recommended
      */
     @Serializable

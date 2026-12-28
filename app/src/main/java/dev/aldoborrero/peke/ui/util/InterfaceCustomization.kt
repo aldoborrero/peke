@@ -28,17 +28,11 @@ enum class RestrictedFeature {
     /** The settings entry in the nav drawer */
     SETTINGS,
 
-    /** The now playing entry in the nav drawer */
-    NOW_PLAYING,
-
     /** The search entry in the nav drawer */
     SEARCH,
 
     /** The server's libraries in the nav drawer, which then shows [InterfaceCustomization.navDrawerItems] instead */
     LIBRARIES,
-
-    /** Live TV recordings: record buttons, series recordings, the DVR schedule (timers) and recording folders */
-    LIVE_TV_RECORDINGS,
 
     /** The people rows (cast & crew, guest stars) on details pages */
     PEOPLE,

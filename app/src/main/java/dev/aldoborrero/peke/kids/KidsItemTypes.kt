@@ -2,6 +2,7 @@ package dev.aldoborrero.peke.kids
 
 import dev.aldoborrero.peke.ui.nav.Destination
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
 
 /**
  * The item types a kid never gets in Peke: music, people and photos. Kids get videos and their collections.
@@ -23,8 +24,13 @@ object KidsItemTypes {
      */
     fun refuses(destination: Destination): Boolean =
         when (destination) {
-            is Destination.MediaItem -> destination.type in EXCLUDED
-            is Destination.Slideshow -> true
-            else -> false
+            is Destination.MediaItem -> {
+                destination.type in EXCLUDED || destination.collectionType == CollectionType.MUSIC ||
+                    destination.collectionType == CollectionType.PHOTOS
+            }
+
+            else -> {
+                false
+            }
         }
 }
