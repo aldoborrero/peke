@@ -32,7 +32,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.ExtrasItem
 import dev.aldoborrero.peke.data.model.BaseItem
-import dev.aldoborrero.peke.data.model.Person
 import dev.aldoborrero.peke.kids.LocalKidsMode
 import dev.aldoborrero.peke.kids.isActive
 import dev.aldoborrero.peke.kids.ui.KidsChip
@@ -45,7 +44,6 @@ import dev.aldoborrero.peke.ui.RequestOrRestoreFocus
 import dev.aldoborrero.peke.ui.cards.ChapterRow
 import dev.aldoborrero.peke.ui.cards.ExtrasRow
 import dev.aldoborrero.peke.ui.cards.ItemRow
-import dev.aldoborrero.peke.ui.cards.PersonRow
 import dev.aldoborrero.peke.ui.cards.SeasonCard
 import dev.aldoborrero.peke.ui.components.ContextMenu
 import dev.aldoborrero.peke.ui.components.ContextMenuActions
@@ -55,7 +53,6 @@ import dev.aldoborrero.peke.ui.components.ExpandablePlayButtons
 import dev.aldoborrero.peke.ui.components.HeaderUtils
 import dev.aldoborrero.peke.ui.components.LoadingPage
 import dev.aldoborrero.peke.ui.components.Optional
-import dev.aldoborrero.peke.ui.components.PersonContextActions
 import dev.aldoborrero.peke.ui.data.AddPlaylistViewModel
 import dev.aldoborrero.peke.ui.data.ChooseVersionParams
 import dev.aldoborrero.peke.ui.data.ItemDetailsDialog
@@ -65,8 +62,6 @@ import dev.aldoborrero.peke.ui.letNotEmpty
 import dev.aldoborrero.peke.ui.nav.Destination
 import dev.aldoborrero.peke.ui.rememberInt
 import dev.aldoborrero.peke.ui.theme.cpx
-import dev.aldoborrero.peke.ui.util.LocalInterfaceCustomization
-import dev.aldoborrero.peke.ui.util.RestrictedFeature
 import dev.aldoborrero.peke.util.DataLoadingState
 import dev.aldoborrero.peke.util.ExceptionHandler
 import kotlinx.coroutines.launch
@@ -155,14 +150,6 @@ fun MovieDetails(
                 onClickItem = { index, item ->
                     viewModel.navigateTo(item.destination())
                 },
-                onClickPerson = {
-                    viewModel.navigateTo(
-                        Destination.MediaItem(
-                            it.id,
-                            BaseItemKind.PERSON,
-                        ),
-                    )
-                },
                 playOnClick = {
                     viewModel.navigateTo(
                         Destination.Playback(
@@ -194,18 +181,6 @@ fun MovieDetails(
                 },
                 favoriteOnClick = {
                     viewModel.setFavorite(movie.id, !movie.favorite)
-                },
-                onLongClickPerson = { index, person ->
-                    showContextMenu =
-                        ContextMenu.ForPerson(
-                            fromLongClick = true,
-                            person = person,
-                            actions =
-                                PersonContextActions(
-                                    navigateTo = viewModel::navigateTo,
-                                    onClickFavorite = viewModel::setFavorite,
-                                ),
-                        )
                 },
                 onLongClickSimilar = { _, similar ->
                     showContextMenu =
@@ -270,8 +245,7 @@ fun MovieDetails(
 }
 
 private const val HEADER_ROW = 0
-private const val PEOPLE_ROW = HEADER_ROW + 1
-private const val CHAPTER_ROW = PEOPLE_ROW + 1
+private const val CHAPTER_ROW = HEADER_ROW + 1
 private const val EXTRAS_ROW = CHAPTER_ROW + 1
 private const val SIMILAR_ROW = EXTRAS_ROW + 1
 
@@ -286,8 +260,6 @@ fun MovieDetailsContent(
     favoriteOnClick: () -> Unit,
     moreOnClick: () -> Unit,
     onClickItem: (Int, BaseItem) -> Unit,
-    onClickPerson: (Person) -> Unit,
-    onLongClickPerson: (Int, Person) -> Unit,
     onLongClickSimilar: (Int, BaseItem) -> Unit,
     onClickExtra: (Int, ExtrasItem) -> Unit,
     canDelete: Boolean,
@@ -305,7 +277,6 @@ fun MovieDetailsContent(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     RequestOrRestoreFocus(focusRequesters.getOrNull(position))
-    val showPeople = LocalInterfaceCustomization.current.allows(RestrictedFeature.PEOPLE)
 
     Box(modifier = modifier) {
         LazyColumn(
@@ -410,25 +381,6 @@ fun MovieDetailsContent(
                                     .focusRequester(focusRequesters[HEADER_ROW]),
                         )
                     }
-                }
-            }
-            state.people.takeIf { showPeople }.orEmpty().letNotEmpty { people ->
-                item {
-                    PersonRow(
-                        people = people,
-                        onClick = {
-                            position = PEOPLE_ROW
-                            onClickPerson.invoke(it)
-                        },
-                        onLongClick = { index, person ->
-                            position = PEOPLE_ROW
-                            onLongClickPerson.invoke(index, person)
-                        },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequesters[PEOPLE_ROW]),
-                    )
                 }
             }
             state.chapters.letNotEmpty { chapters ->

@@ -4,7 +4,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.common.cache.CacheBuilder
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -16,7 +15,6 @@ import dev.aldoborrero.peke.data.ItemPlaybackRepository
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.ItemPlayback
-import dev.aldoborrero.peke.data.model.Person
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.ExtrasService
@@ -24,7 +22,6 @@ import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.ItemHandOver
 import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
-import dev.aldoborrero.peke.services.PeopleFavorites
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
@@ -54,8 +51,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -88,7 +83,6 @@ class SeriesViewModel
         private val navigationManager: NavigationManager,
         private val itemPlaybackRepository: ItemPlaybackRepository,
         private val favoriteWatchManager: FavoriteWatchManager,
-        private val peopleFavorites: PeopleFavorites,
         private val extrasService: ExtrasService,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
@@ -113,13 +107,6 @@ class SeriesViewModel
         val state: StateFlow<SeriesState> = _state
 
         val position = MutableStateFlow(SeriesOverviewPosition(0, 0))
-
-        /** Whether the page shows people, so they're read only then; null until the page says */
-        private val peopleShown = MutableStateFlow<Boolean?>(null)
-
-        fun setPeopleShown(shown: Boolean) {
-            peopleShown.value = shown
-        }
 
         init {
             viewModelScope.launchIO {
@@ -223,11 +210,6 @@ class SeriesViewModel
                 }
 
                 if (seriesPageType == SeriesPageType.DETAILS) {
-                    viewModelScope.launchIO {
-                        if (!peopleShown.filterNotNull().first()) return@launchIO
-                        val people = peopleFavorites.getPeopleFor(series)
-                        _state.update { it.copy(people = people) }
-                    }
                     viewModelScope.launchIO {
                         val extras = extrasService.getExtras(series.id)
                         _state.update { it.copy(extras = extras) }
@@ -392,7 +374,6 @@ class SeriesViewModel
             if (otherSeason) {
                 _state.update {
                     it.copy(
-                        peopleInEpisode = PeopleInItem(),
                         episodes = EpisodeList.Loading,
                         extras = emptyList(),
                     )
@@ -436,12 +417,6 @@ class SeriesViewModel
                             .content
                             .let(::BaseItem)
                     _state.update { it.copy(series = DataLoadingState.Success(series)) }
-                    if (peopleShown.value == true) {
-                        viewModelScope.launchIO {
-                            val people = peopleFavorites.getPeopleFor(series)
-                            _state.update { it.copy(people = people) }
-                        }
-                    }
                     viewModelScope.launchIO {
                         val seasons = getSeasons(series, null).await()
                         _state.update { it.copy(seasons = seasons) }
@@ -532,9 +507,7 @@ class SeriesViewModel
         private var chosenStreamsJob: Job? = null
 
         /**
-         * The full read of the focused episode (media sources, people), shared by everything that needs it: the people
-         * row, the track and version choices, and the menus that need its sources. Only the focused one is kept, and a
-         * failed read is tried again.
+         * Share the focused episode’s media sources between track choices, versions and menus. Retry failed reads.
          */
         private var focusedDetails: Pair<UUID, Deferred<BaseItemDto>>? = null
 
@@ -663,41 +636,6 @@ class SeriesViewModel
             }
         }
 
-        private var peopleInEpisodeJob: Job? = null
-        private val peopleInEpisodeCache =
-            CacheBuilder
-                .newBuilder()
-                .maximumSize(25)
-                .build<UUID, Deferred<PeopleInItem>>()
-
-        suspend fun lookupPeopleInEpisode(item: BaseItem) {
-            peopleInEpisodeJob?.cancel()
-            if (state.value.peopleInEpisode.itemId != item.id) {
-                _state.update { it.copy(peopleInEpisode = PeopleInItem()) }
-                val result =
-                    peopleInEpisodeCache
-                        .get(item.id) {
-                            viewModelScope.async(PekeDispatchers.IO) {
-                                // The same read as the focused episode's media sources
-                                val list =
-                                    detailsOf(item.id)
-                                        .await()
-                                        .people
-                                        ?.map { Person.fromDto(context, it, api) }
-                                        .orEmpty()
-
-                                PeopleInItem(item.id, list)
-                            }
-                        }
-                peopleInEpisodeJob =
-                    viewModelScope.launch(ExceptionHandler()) {
-                        delay(250)
-                        val peopleInEpisode = result.await()
-                        _state.update { it.copy(peopleInEpisode = peopleInEpisode) }
-                    }
-            }
-        }
-
         fun clearChosenStreams(
             item: BaseItem,
             chosenStreams: ChosenStreams?,
@@ -789,11 +727,6 @@ sealed interface EpisodeList {
         val initialEpisodeIndex: Int,
     ) : EpisodeList
 }
-
-data class PeopleInItem(
-    val itemId: UUID? = null,
-    val people: List<Person> = listOf(),
-)
 
 enum class SeriesPageType {
     DETAILS,
@@ -957,9 +890,7 @@ data class SeriesState(
     val seasons: List<BaseItem?> = emptyList(),
     val episodes: EpisodeList = EpisodeList.Loading,
     val extras: List<ExtrasItem> = emptyList(),
-    val people: List<Person> = emptyList(),
     val similar: List<BaseItem> = emptyList(),
     val canDeleteSeries: Boolean = false,
-    val peopleInEpisode: PeopleInItem = PeopleInItem(),
     val chosenStreams: ChosenStreams? = null,
 )

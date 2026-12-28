@@ -32,7 +32,6 @@ import dev.aldoborrero.peke.ui.detail.CollectionFolderTv
 import dev.aldoborrero.peke.ui.detail.DebugPage
 import dev.aldoborrero.peke.ui.detail.FavoritesPage
 import dev.aldoborrero.peke.ui.detail.HomeRowGrid
-import dev.aldoborrero.peke.ui.detail.PersonPage
 import dev.aldoborrero.peke.ui.detail.PlaylistDetails
 import dev.aldoborrero.peke.ui.detail.collection.CollectionDetails
 import dev.aldoborrero.peke.ui.detail.episode.EpisodeDetails
@@ -263,15 +262,6 @@ internal fun DestinationPage(
                         usePostersOverride = null,
                         recursiveOverride = true,
                         modifier = modifier,
-                    )
-                }
-
-                BaseItemKind.PERSON -> {
-                    LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-                    PersonPage(
-                        preferences,
-                        destination,
-                        modifier,
                     )
                 }
 

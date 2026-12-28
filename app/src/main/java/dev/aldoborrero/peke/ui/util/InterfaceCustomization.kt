@@ -33,9 +33,6 @@ enum class RestrictedFeature {
 
     /** The server's libraries in the nav drawer, which then shows [InterfaceCustomization.navDrawerItems] instead */
     LIBRARIES,
-
-    /** The people rows (cast & crew, guest stars) on details pages */
-    PEOPLE,
 }
 
 /**

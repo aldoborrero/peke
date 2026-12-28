@@ -42,18 +42,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
-import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.ChosenStreams
 import dev.aldoborrero.peke.data.ExtrasItem
 import dev.aldoborrero.peke.data.model.BaseItem
-import dev.aldoborrero.peke.data.model.Person
 import dev.aldoborrero.peke.kids.LocalKidsMode
 import dev.aldoborrero.peke.kids.isActive
 import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.ui.AspectRatios
 import dev.aldoborrero.peke.ui.cards.BannerCard
 import dev.aldoborrero.peke.ui.cards.ExtrasRow
-import dev.aldoborrero.peke.ui.cards.PersonRow
 import dev.aldoborrero.peke.ui.components.ErrorMessage
 import dev.aldoborrero.peke.ui.components.HeaderUtils
 import dev.aldoborrero.peke.ui.components.LoadingPage
@@ -66,13 +63,10 @@ import dev.aldoborrero.peke.ui.logTab
 import dev.aldoborrero.peke.ui.playback.isPlayKeyUp
 import dev.aldoborrero.peke.ui.rememberInt
 import dev.aldoborrero.peke.ui.tryRequestFocus
-import dev.aldoborrero.peke.ui.util.LocalInterfaceCustomization
-import dev.aldoborrero.peke.ui.util.RestrictedFeature
 import dev.aldoborrero.peke.ui.util.StringStringProvider
 import dev.aldoborrero.peke.ui.util.rememberDelayedNestedScroll
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.MediaSourceInfo
-import org.jellyfin.sdk.model.api.PersonKind
 import kotlin.time.Duration
 
 @Composable
@@ -83,12 +77,9 @@ fun SeriesOverviewContent(
     episodes: EpisodeList,
     seasonExtras: List<ExtrasItem>,
     chosenStreams: ChosenStreams?,
-    peopleInEpisode: List<Person>,
     position: SeriesOverviewPosition,
     firstItemFocusRequester: FocusRequester,
     episodeRowFocusRequester: FocusRequester,
-    castCrewRowFocusRequester: FocusRequester,
-    guestStarRowFocusRequester: FocusRequester,
     extrasRowFocusRequester: FocusRequester,
     onChangeSeason: (Int) -> Unit,
     onFocusEpisode: (Int) -> Unit,
@@ -99,7 +90,6 @@ fun SeriesOverviewContent(
     favoriteOnClick: () -> Unit,
     moreOnClick: () -> Unit,
     overviewOnClick: () -> Unit,
-    personOnClick: (Person) -> Unit,
     canDelete: (BaseItem) -> Boolean,
     onConfirmDelete: (BaseItem) -> Unit,
     onClickExtra: (Int, ExtrasItem) -> Unit,
@@ -132,7 +122,6 @@ fun SeriesOverviewContent(
     }
     val scope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val showPeople = LocalInterfaceCustomization.current.allows(RestrictedFeature.PEOPLE)
     var selectedTabIndex by rememberSaveable(position.seasonTabIndex) { mutableIntStateOf(position.seasonTabIndex) }
     LaunchedEffect(selectedTabIndex) {
         logTab("series_overview", selectedTabIndex)
@@ -368,44 +357,6 @@ fun SeriesOverviewContent(
                 }
             }
 
-            val (guestStars, castAndCrew) =
-                remember(peopleInEpisode) {
-                    peopleInEpisode.partition { it.type == PersonKind.GUEST_STAR }
-                }
-
-            AnimatedVisibility(
-                visible = peopleInEpisode.isNotEmpty(),
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (showPeople && castAndCrew.isNotEmpty()) {
-                        PersonRow(
-                            title = R.string.cast_and_crew,
-                            people = castAndCrew,
-                            onClick = personOnClick,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(castCrewRowFocusRequester),
-                        )
-                    }
-                    if (showPeople && guestStars.isNotEmpty()) {
-                        PersonRow(
-                            title = R.string.guest_stars,
-                            people = guestStars,
-                            onClick = personOnClick,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(guestStarRowFocusRequester),
-                        )
-                    }
-                }
-            }
             AnimatedVisibility(
                 visible = seasonExtras.isNotEmpty(),
                 enter = fadeIn(),

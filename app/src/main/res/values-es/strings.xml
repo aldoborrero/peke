@@ -2,9 +2,7 @@
 <resources>
     <string name="add_favorite">Añadir a Favoritos</string>
     <string name="audio">Audio</string>
-    <string name="birthplace">Lugar de nacimiento</string>
     <string name="bitrate">Tasa de bits</string>
-    <string name="born">Nacido</string>
     <string name="cancel">Cancelar</string>
     <string name="chapters">Capítulos</string>
     <string name="choose_stream">Elegir %1$s</string>
@@ -15,7 +13,6 @@
     <string name="continue_watching">Continuar viendo</string>
     <string name="decimal_seconds">%.2f segundos</string>
     <string name="delete">Eliminar</string>
-    <string name="died">Fallecido</string>
     <string name="enabled">Activado</string>
     <string name="episodes">Episodios</string>
     <string name="external_track">Externo</string>
@@ -103,7 +100,6 @@
     <string name="compose_error_message_title">¡Se ha producido un error! Pulsa el botón para enviar los registros a tu servidor.</string>
     <string name="default_track">Predeterminado</string>
     <string name="directed_by">Dirigido por %1$s</string>
-    <string name="director">Director</string>
     <string name="disabled">Desactivado</string>
     <string name="discovered_servers">Servidores detectados</string>
     <string name="download_and_update"><![CDATA[Descargar y actualizar]]></string>
@@ -288,8 +284,6 @@
     <string name="aspect_ratio">Relación de aspecto</string>
     <string name="show_details">Mostrar detalles</string>
     <string name="image_type">Tipo de imagen</string>
-    <string name="cast_and_crew"><![CDATA[Reparto y equipo]]></string>
-    <string name="guest_stars">Estrellas invitadas</string>
     <string name="edge_size">Tamaño del borde</string>
     <string name="refresh_rate_switching">Cambio de frecuencia de actualización</string>
     <string name="automatic">Automático</string>
@@ -454,17 +448,6 @@
     <string name="include_types_summary">Qué tipos de elementos mostrar</string>
     <string name="in_app_screensaver">Usar salvapantallas de la aplicación</string>
     <string name="no_max">Sin límite</string>
-    <string name="actor">Intérprete</string>
-    <string name="composer">Compositor</string>
-    <string name="writer">Guionista</string>
-    <string name="guest_star">Estrella invitada</string>
-    <string name="producer">Productor</string>
-    <string name="conductor">Director musical</string>
-    <string name="lyricist">Letrista</string>
-    <string name="arranger">Arreglista</string>
-    <string name="engineer">Ingeniero de sonido</string>
-    <string name="mixer">Ingeniero de mezcla</string>
-    <string name="creator">Creador</string>
     <string name="artist">Artista</string>
     <string name="delete_item">¿Estás seguro de que quieres eliminar este elemento?</string>
     <string name="show_media_management">Mostrar opciones de gestión de medios</string>

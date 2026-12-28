@@ -15,13 +15,11 @@ import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.Chapter
 import dev.aldoborrero.peke.data.model.ItemPlayback
-import dev.aldoborrero.peke.data.model.Person
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.ExtrasService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
-import dev.aldoborrero.peke.services.PeopleFavorites
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
@@ -57,7 +55,6 @@ class MovieViewModel
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
         private val favoriteWatchManager: FavoriteWatchManager,
-        private val peopleFavorites: PeopleFavorites,
         private val extrasService: ExtrasService,
         private val userPreferencesService: UserPreferencesService,
         private val backdropService: BackdropService,
@@ -117,14 +114,6 @@ class MovieViewModel
                 }
                 viewModelScope.launchDefault { backdropService.submit(movie) }
                 viewModelScope.launchIO {
-                    val people = peopleFavorites.getPeopleFor(movie)
-                    _state.update {
-                        it.copy(
-                            people = people,
-                        )
-                    }
-                }
-                viewModelScope.launchIO {
                     val extras = extrasService.getExtras(itemId)
                     _state.update {
                         it.copy(
@@ -176,12 +165,6 @@ class MovieViewModel
                 val movie = getMovie()
                 _state.update {
                     it.copy(loading = DataLoadingState.Success(movie))
-                }
-                if (itemId != movie.id) {
-                    viewModelScope.launchIO {
-                        val people = peopleFavorites.getPeopleFor(movie)
-                        _state.update { it.copy(people = people) }
-                    }
                 }
             } catch (ex: Exception) {
                 Timber.e(ex, "Error updating favorite  %s", itemId)
@@ -252,7 +235,6 @@ class MovieViewModel
 
 data class MovieState(
     val loading: DataLoadingState<BaseItem> = DataLoadingState.Pending,
-    val people: List<Person> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
     val extras: List<ExtrasItem> = emptyList(),
     val similar: List<BaseItem> = emptyList(),

@@ -25,6 +25,9 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.operations.UserLibraryApi
 import org.jellyfin.sdk.model.UUID
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -126,6 +129,51 @@ class IntentServiceTest {
             val intent = Intent().apply { action = Intent.ACTION_SEARCH }
 
             assertIs<IntentResult.Error>(intentService.parseIntent(intent))
+        }
+
+    @Test
+    fun `view and play links cannot open a person`() =
+        runTest {
+            coEvery { userLibraryApi.getItem(itemId) } returns successResponse(BaseItemDto(id = itemId, type = BaseItemKind.PERSON))
+            for (action in listOf(Intent.ACTION_VIEW, "play")) {
+                val intent = Intent(action).putExtra("itemId", itemId.toString())
+                assertIs<IntentResult.Error>(intentService.parseIntent(intent))
+            }
+        }
+
+    @Test
+    fun `play links respect the collection policy before opening the player`() =
+        runTest {
+            val intent = Intent(IntentService.ACTION_PLAYBACK).putExtra("itemId", itemId.toString())
+            val folder = BaseItemDto(id = itemId, type = BaseItemKind.COLLECTION_FOLDER)
+            val channel = Intent(Intent.ACTION_VIEW).putExtra("itemId", itemId.toString()).putExtra("itemType", folder.type.serialName)
+            for (type in listOf(CollectionType.MUSIC, CollectionType.PHOTOS)) {
+                coEvery { userLibraryApi.getItem(itemId) } returns successResponse(folder.copy(collectionType = type))
+                assertIs<IntentResult.Error>(intentService.parseIntent(intent))
+                assertIs<IntentResult.Error>(intentService.parseIntent(channel))
+            }
+            for (type in listOf(CollectionType.HOMEVIDEOS, CollectionType.MUSICVIDEOS)) {
+                coEvery { userLibraryApi.getItem(itemId) } returns successResponse(folder.copy(collectionType = type))
+                val result = intentService.parseIntent(intent)
+                assertIs<IntentResult.Target>(result)
+                assertEquals(Destination.MediaItem(itemId, BaseItemKind.COLLECTION_FOLDER, type), result.destinations.first())
+                assertIs<Destination.Playback>(result.destinations.last())
+                val fromChannel = intentService.parseIntent(channel)
+                assertIs<IntentResult.Target>(fromChannel)
+                assertEquals(result.destinations.first(), fromChannel.destinations.single())
+            }
+        }
+
+    @Test
+    fun `channel links reject people but keep movie details`() =
+        runTest {
+            val intent = Intent(Intent.ACTION_VIEW).putExtra("itemId", itemId.toString())
+            intent.putExtra("itemType", BaseItemKind.PERSON.serialName)
+            assertIs<IntentResult.Error>(intentService.parseIntent(intent))
+            intent.putExtra("itemType", BaseItemKind.MOVIE.serialName)
+            val result = intentService.parseIntent(intent)
+            assertIs<IntentResult.Target>(result)
+            assertEquals(listOf(Destination.MediaItem(itemId, BaseItemKind.MOVIE)), result.destinations)
         }
 
     @Test

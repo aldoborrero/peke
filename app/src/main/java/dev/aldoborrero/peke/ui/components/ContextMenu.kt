@@ -22,7 +22,6 @@ import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.ChosenStreams
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.ItemPlayback
-import dev.aldoborrero.peke.data.model.Person
 import dev.aldoborrero.peke.preferences.PlayerBackend
 import dev.aldoborrero.peke.ui.letNotEmpty
 import dev.aldoborrero.peke.ui.nav.Destination
@@ -53,12 +52,6 @@ sealed interface ContextMenu {
         val showRemoveFromPlaylist: Boolean = false,
     ) : ContextMenu
 
-    data class ForPerson(
-        val fromLongClick: Boolean,
-        val person: Person,
-        val actions: PersonContextActions,
-    ) : ContextMenu
-
     companion object {
         const val UNSPECIFIED_INDEX = -12
     }
@@ -78,11 +71,6 @@ data class ContextMenuActions(
     val onClickGoTo: (BaseItem) -> Unit = { navigateTo(it.destination()) },
     val onClickRemoveFromNextUp: (BaseItem) -> Unit = {},
     val onRemoveFromPlaylist: (Int, UUID) -> Unit = { _, _ -> },
-)
-
-data class PersonContextActions(
-    val navigateTo: (Destination) -> Unit,
-    val onClickFavorite: (UUID, Boolean) -> Unit,
 )
 
 data class ChosenTrackResult(
@@ -111,14 +99,6 @@ fun ContextMenuDialog(
                 getMediaSource,
                 preferredSubtitleLanguage,
                 contextMenu.actions,
-            )
-        }
-
-        is ContextMenu.ForPerson -> {
-            ContextMenu(
-                onDismissRequest = onDismissRequest,
-                item = contextMenu,
-                actions = contextMenu.actions,
             )
         }
     }
@@ -573,43 +553,5 @@ private fun buildPlayWith(
         ) {
             onClick.invoke(true, null)
         },
-    )
-}
-
-@Composable
-fun ContextMenu(
-    onDismissRequest: () -> Unit,
-    item: ContextMenu.ForPerson,
-    actions: PersonContextActions,
-) {
-    val person = item.person
-    val dialogItems =
-        buildList {
-            val itemId = person.id
-            add(
-                DialogItem(
-                    stringResource(R.string.go_to),
-                    Icons.Default.ArrowForward,
-                ) {
-                    actions.navigateTo(Destination.MediaItem(itemId, BaseItemKind.PERSON, null))
-                },
-            )
-            add(
-                DialogItem(
-                    text = if (person.favorite) R.string.remove_favorite else R.string.add_favorite,
-                    iconStringRes = R.string.fa_heart,
-                    iconColor = if (person.favorite) Color.Red else Color.Unspecified,
-                ) {
-                    actions.onClickFavorite.invoke(itemId, !person.favorite)
-                },
-            )
-        }
-    DialogPopup(
-        showDialog = true,
-        title = person.name ?: "",
-        dialogItems = dialogItems,
-        onDismissRequest = onDismissRequest,
-        dismissOnClick = true,
-        waitToLoad = item.fromLongClick,
     )
 }

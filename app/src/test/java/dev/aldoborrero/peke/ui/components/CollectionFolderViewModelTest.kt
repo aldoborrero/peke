@@ -4,18 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.CollectionFolderFilter
 import dev.aldoborrero.peke.data.model.GetItemsFilter
-import dev.aldoborrero.peke.data.model.GetItemsFilterOverride
 import dev.aldoborrero.peke.services.DeletedItem
 import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.ui.successQueryResult
 import dev.aldoborrero.peke.ui.successResponse
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
-import dev.aldoborrero.peke.util.GetPersonsHandler
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.configure
 import dev.aldoborrero.peke.util.reset
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -39,10 +36,6 @@ import org.junit.Before
 import org.junit.Test
 import java.util.UUID
 
-/**
- * Each endpoint is stubbed with a distinct total, so a returned index identifies which endpoint
- * produced it.
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CollectionFolderViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
@@ -74,21 +67,15 @@ class CollectionFolderViewModelTest {
         every { mockServerRepository.currentUser } returns null
         every { mockMediaManagementService.deletedItemFlow } returns MutableSharedFlow<DeletedItem>()
 
-        // mockkObject spies by default, so every handler must be stubbed or the real one runs
-        // against the relaxed ApiClient
         mockkObject(GetItemsRequestHandler)
-        mockkObject(GetPersonsHandler)
         coEvery { GetItemsRequestHandler.execute(mockApi, capture(itemsRequest)) } returns
             successQueryResult(totalRecordCount = LIBRARY_ITEM_COUNT)
-        coEvery { GetPersonsHandler.execute(mockApi, any()) } returns
-            successQueryResult(totalRecordCount = PERSON_COUNT)
     }
 
     @After
     fun tearDown() {
         PekeDispatchers.reset()
         unmockkObject(GetItemsRequestHandler)
-        unmockkObject(GetPersonsHandler)
     }
 
     private fun createViewModel(filter: GetItemsFilter) =
@@ -114,28 +101,12 @@ class CollectionFolderViewModelTest {
             defaultViewOptions = ViewOptionsSquare,
         )
 
-    /**
-     * /Persons has no nameLessThan or startIndex, so counting up to a letter is not expressible.
-     */
     @Test
-    fun `positionOfLetter does not fall back to counting items for the PERSON override`() =
-        runTest(testDispatcher) {
-            val viewModel = createViewModel(GetItemsFilter(override = GetItemsFilterOverride.PERSON))
-            advanceUntilIdle()
-
-            val position = viewModel.positionOfLetter('K')
-
-            assertEquals(null, position)
-            coVerify(exactly = 0) { GetItemsRequestHandler.execute(any(), any<GetItemsRequest>()) }
-        }
-
-    @Test
-    fun `positionOfLetter counts items for the NONE override`() =
+    fun `positionOfLetter counts movies within the library`() =
         runTest(testDispatcher) {
             val viewModel =
                 createViewModel(
                     GetItemsFilter(
-                        override = GetItemsFilterOverride.NONE,
                         includeItemTypes = listOf(BaseItemKind.MOVIE),
                     ),
                 )
@@ -146,11 +117,11 @@ class CollectionFolderViewModelTest {
             assertEquals(LIBRARY_ITEM_COUNT, position)
             assertEquals("K", itemsRequest.captured.nameLessThan)
             assertEquals(libraryId, itemsRequest.captured.parentId)
+            assertEquals(listOf(BaseItemKind.MOVIE), itemsRequest.captured.includeItemTypes)
             assertEquals(0, itemsRequest.captured.limit)
         }
 
     companion object {
         private const val LIBRARY_ITEM_COUNT = 7315
-        private const val PERSON_COUNT = 12
     }
 }

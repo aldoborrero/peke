@@ -4,7 +4,6 @@
     <!-- Uses v6 of FontAwesome: https://fontawesome.com/v6/icons/classic/solid/<name> -->
     <!-- Value is '&#x' then the unicode value, then semicolon -->
     <string name="fa_tag" translatable="false">&#xf02b;</string>
-    <string name="fa_user" translatable="false">&#xf007;</string>
     <string name="fa_film" translatable="false">&#xf008;</string>
     <string name="fa_arrows_rotate" translatable="false">&#xf021;</string>
     <string name="fa_caret_up" translatable="false">&#xf0d8;</string>

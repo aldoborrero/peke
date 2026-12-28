@@ -33,14 +33,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.api.operations.ItemsApi
-import org.jellyfin.sdk.api.operations.PersonsApi
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
-import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,12 +61,10 @@ class TestFavoritesViewModel {
     private val navDrawerService: NavDrawerService = mockk()
 
     private val itemsApi: ItemsApi = mockk()
-    private val personsApi: PersonsApi = mockk()
 
     @Before
     fun setup() {
         every { api.itemsApi } returns itemsApi
-        every { api.personsApi } returns personsApi
         every { navDrawerService.state } returns
             MutableStateFlow(
                 NavDrawerItemState(
@@ -354,11 +349,8 @@ class TestFavoritesViewModel {
         }
 
     @Test
-    fun `Test fetchType for persons`() =
+    fun `person favorites never create a tab or query items`() =
         runTest {
-            val item = item(BaseItemKind.PERSON)
-            coEvery { personsApi.getPersons(any<GetPersonsRequest>()) } returns successQueryResult(listOf(item))
-
             val viewModel = createViewModel()
             val data =
                 viewModel.fetchType(
@@ -367,17 +359,15 @@ class TestFavoritesViewModel {
                     filter = GetItemsFilter(),
                     viewOptions = ViewOptions(),
                 )
-            assertTrue(data is DataLoadingState.Success)
-            assertEquals(BaseItem(item), (data as DataLoadingState.Success).data.first())
-            viewModel.state.value.let { state ->
-                assertTrue(BaseItemKind.PERSON in state.tabs)
-                assertTrue(BaseItemKind.PERSON in state.favorites)
-                state.favorites[BaseItemKind.PERSON]!!.let { st ->
-                    assertTrue(st.item is DataLoadingState.Success)
-                    assertTrue(st.items is DataLoadingState.Success)
-                }
-            }
-            coVerify(exactly = 1) { personsApi.getPersons(any<GetPersonsRequest>()) }
+            assertEquals(DataLoadingState.Success(emptyList<BaseItem>()), data)
+            assertTrue(
+                viewModel.state.value.tabs
+                    .isEmpty(),
+            )
+            assertTrue(
+                viewModel.state.value.favorites
+                    .isEmpty(),
+            )
             coVerify(exactly = 0) { itemsApi.getItems(any<GetItemsRequest>()) }
         }
 }

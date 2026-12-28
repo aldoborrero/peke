@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.annotation.VisibleForTesting
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
+import dev.aldoborrero.peke.kids.KidsItemTypes
 import dev.aldoborrero.peke.kids.KidsModeService
 import dev.aldoborrero.peke.kids.setup.TvSetupRepository
 import dev.aldoborrero.peke.kids.setup.isCurrentKid
@@ -49,8 +50,9 @@ class IntentService
                 return result
             }
 
-            // Existence of this key implies launching from Play Next channel
-            if (intent.getStringParam(INTENT_ITEM_TYPE) != null) {
+            // Play Next has no collection type. Resolve folders like other links to check the library policy.
+            val channelType = intent.getStringParam(INTENT_ITEM_TYPE)
+            if (channelType != null && channelType != BaseItemKind.COLLECTION_FOLDER.serialName) {
                 return getDestinationFromChannel(intent)?.let {
                     IntentResult.Target(
                         destinations = listOf(it),
@@ -80,6 +82,14 @@ class IntentService
                         return IntentResult.Error("Could not fetch item $itemId")
                     }
                 }
+            // Reject before a play link can put the player on top of a refused details page.
+            if (item != null && KidsItemTypes.refuses(Destination.MediaItem(item))) {
+                return IntentResult.Error("Unsupported item type")
+            }
+            if (channelType != null) {
+                if (item?.type != BaseItemKind.COLLECTION_FOLDER) return IntentResult.Error("Invalid parameters")
+                return IntentResult.Target(listOf(Destination.MediaItem(item)), addHomeToBackStack = false)
+            }
             val itemDestination = item?.destination()
 
             val destinations =
@@ -148,7 +158,7 @@ class IntentService
                     it.getStringExtra(INTENT_ITEM_ID)?.toUUIDOrNull()
                 val type =
                     it.getStringExtra(INTENT_ITEM_TYPE)?.let(BaseItemKind::fromNameOrNull)
-                if (itemId != null && type != null) {
+                if (itemId != null && type != null && !KidsItemTypes.refuses(Destination.MediaItem(itemId, type))) {
                     val seriesId = it.getStringExtra(INTENT_SERIES_ID)?.toUUIDOrNull()
                     val seasonId = it.getStringExtra(INTENT_SEASON_ID)?.toUUIDOrNull()
                     val episodeNumber = it.getIntExtra(INTENT_EPISODE_NUMBER, -1)

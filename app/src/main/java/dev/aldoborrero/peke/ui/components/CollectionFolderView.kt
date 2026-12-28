@@ -42,7 +42,6 @@ import dev.aldoborrero.peke.data.filter.ItemFilterBy
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.CollectionFolderFilter
 import dev.aldoborrero.peke.data.model.GetItemsFilter
-import dev.aldoborrero.peke.data.model.GetItemsFilterOverride
 import dev.aldoborrero.peke.data.model.LibraryDisplayInfo
 import dev.aldoborrero.peke.kids.KidsItemTypes
 import dev.aldoborrero.peke.kids.LocalKidsMode
@@ -74,7 +73,6 @@ import dev.aldoborrero.peke.util.BlockingList
 import dev.aldoborrero.peke.util.DataLoadingState
 import dev.aldoborrero.peke.util.ExceptionHandler
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
-import dev.aldoborrero.peke.util.GetPersonsHandler
 import dev.aldoborrero.peke.util.LoadingState
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.successValue
@@ -96,7 +94,6 @@ import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
-import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
@@ -385,44 +382,21 @@ class CollectionFolderViewModel
             recursive: Boolean,
             filter: GetItemsFilter,
             useSeriesForPrimary: Boolean,
-        ): ApiRequestPager<out Any> =
-            when (filter.override) {
-                GetItemsFilterOverride.NONE -> {
-                    val request =
-                        createGetItemsRequest(
-                            sortAndDirection = sortAndDirection,
-                            recursive = recursive,
-                            filter = filter,
-                        )
-                    val newPager =
-                        ApiRequestPager(
-                            api,
-                            request,
-                            GetItemsRequestHandler,
-                            viewModelScope,
-                            useSeriesForPrimary = useSeriesForPrimary,
-                        )
-                    newPager
-                }
-
-                GetItemsFilterOverride.PERSON -> {
-                    val request =
-                        filter.applyTo(
-                            GetPersonsRequest(
-                                enableImageTypes = listOf(ImageType.PRIMARY, ImageType.THUMB),
-                            ),
-                        )
-                    val newPager =
-                        ApiRequestPager(
-                            api,
-                            request,
-                            GetPersonsHandler,
-                            viewModelScope,
-                            useSeriesForPrimary = useSeriesForPrimary,
-                        )
-                    newPager
-                }
-            }
+        ): ApiRequestPager<out Any> {
+            val request =
+                createGetItemsRequest(
+                    sortAndDirection = sortAndDirection,
+                    recursive = recursive,
+                    filter = filter,
+                )
+            return ApiRequestPager(
+                api,
+                request,
+                GetItemsRequestHandler,
+                viewModelScope,
+                useSeriesForPrimary = useSeriesForPrimary,
+            )
+        }
 
         private fun createGetItemsRequest(
             sortAndDirection: SortAndDirection,
@@ -494,32 +468,22 @@ class CollectionFolderViewModel
         override suspend fun positionOfLetter(letter: Char): Int? =
             withContext(PekeDispatchers.IO) {
                 val filter = state.value.filter
-                when (filter.override) {
-                    // GetPersonsRequest has no nameLessThan or startIndex, so /Persons cannot be
-                    // counted up to a letter at all
-                    GetItemsFilterOverride.PERSON -> {
-                        null
-                    }
-
-                    GetItemsFilterOverride.NONE -> {
-                        GetItemsRequestHandler.countMatching(
-                            api = api,
-                            request =
-                                createGetItemsRequest(
-                                    sortAndDirection = state.value.sortAndDirection,
-                                    recursive = recursive,
-                                    filter = filter,
-                                ).copy(
-                                    enableImageTypes = null,
-                                    fields = null,
-                                    nameLessThan = letter.toString(),
-                                    limit = 0,
-                                    enableTotalRecordCount = true,
-                                    enableUserData = false,
-                                ),
-                        )
-                    }
-                }
+                GetItemsRequestHandler.countMatching(
+                    api = api,
+                    request =
+                        createGetItemsRequest(
+                            sortAndDirection = state.value.sortAndDirection,
+                            recursive = recursive,
+                            filter = filter,
+                        ).copy(
+                            enableImageTypes = null,
+                            fields = null,
+                            nameLessThan = letter.toString(),
+                            limit = 0,
+                            enableTotalRecordCount = true,
+                            enableUserData = false,
+                        ),
+                )
             }
 
         override fun setWatched(

@@ -49,7 +49,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
@@ -151,9 +150,6 @@ class SearchViewModel
                     // Only include if there's a relevant, accessible library
                     val hasLibrary = userLibraryTypes.contains(it)
                     when (it) {
-                        // No library type for person
-                        BaseItemKind.PERSON -> !excluded
-
                         // Remove live tv search if user doesn't have access
                         BaseItemKind.TV_CHANNEL,
                         BaseItemKind.LIVE_TV_PROGRAM,
@@ -235,15 +231,6 @@ class SearchViewModel
                                         enableTotalRecordCount = false,
                                     )
                                 api.itemsApi.getItems(request).toBaseItems(api, false)
-                            }
-
-                            BaseItemKind.PERSON -> {
-                                api.personsApi
-                                    .getPersons(
-                                        searchTerm = query,
-                                        fields = resultFields,
-                                        limit = SEARCH_LIMIT,
-                                    ).toBaseItems(api, false)
                             }
 
                             else -> {
