@@ -17,6 +17,7 @@ import dev.aldoborrero.peke.kids.KidsModeState
 import dev.aldoborrero.peke.kids.data.KidProfile
 import dev.aldoborrero.peke.kids.playback.InARow
 import dev.aldoborrero.peke.kids.playback.inARow
+import dev.aldoborrero.peke.kids.ui.rules.RuleChange
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.PlaybackPreferences
 import dev.aldoborrero.peke.preferences.ShowNextUpWhen
@@ -940,6 +941,53 @@ class PlaybackViewModelTests {
                 Assert.assertEquals(cap - 1, viewModel.state.value.playlistIndex)
                 assertStoppedAtTheCap(viewModel)
             }
+        }
+
+    @Test
+    fun `No limit plays past ten without a chip but still ends at the end of the queue`() =
+        runTest(testDispatcher) {
+            val profile = RuleChange.Autoplay(KidProfile.UNLIMITED_AUTOPLAY_CAP).apply(KidProfile(userId = 1))
+            kidsState.value = KidsModeState.Active(profile, user)
+            val viewModel = playQueue(size = 12)
+
+            repeat(11) { index ->
+                endEpisode(viewModel)
+                Assert.assertEquals(index + 1, viewModel.episodesInRun)
+                Assert.assertFalse(viewModel.state.value.kidsEndScreen)
+                Assert.assertNull(inARow(viewModel.episodesInRun, profile.validAutoplayCap))
+                Assert.assertTrue(countdownFinishes(viewModel))
+            }
+            endEpisode(viewModel)
+            Assert.assertEquals(12, viewModel.episodesInRun)
+            Assert.assertNull(viewModel.state.value.nextUp)
+            Assert.assertTrue(viewModel.state.value.kidsEndScreen)
+        }
+
+    @Test
+    fun `Off overrides remembered no limit and restoring a finite cap counts the whole run`() =
+        runTest(testDispatcher) {
+            val unlimited = RuleChange.Autoplay(0).apply(KidProfile(userId = 1))
+            kidsState.value = KidsModeState.Active(unlimited, user)
+            val viewModel = playQueue()
+            endEpisode(viewModel)
+            Assert.assertTrue(countdownFinishes(viewModel))
+            endEpisode(viewModel)
+            Assert.assertTrue(viewModel.shouldAutoPlayNextUp())
+
+            val off = RuleChange.Autoplay(null).apply(unlimited)
+            Assert.assertEquals(0, off.autoplayCap)
+            kidsState.value = KidsModeState.Active(off, user)
+            viewModel.autoPlayNextUp()
+            testScheduler.advanceUntilIdle()
+            Assert.assertEquals(2, viewModel.episodesInRun)
+            Assert.assertFalse(viewModel.shouldAutoPlayNextUp())
+            Assert.assertNotNull(viewModel.state.value.nextUp)
+            viewModel.playNextUp()
+            testScheduler.advanceUntilIdle()
+            kidsState.value = KidsModeState.Active(RuleChange.Autoplay(3).apply(off), user)
+            endEpisode(viewModel)
+            Assert.assertEquals(3, viewModel.episodesInRun)
+            assertStoppedAtTheCap(viewModel)
         }
 
     @Test

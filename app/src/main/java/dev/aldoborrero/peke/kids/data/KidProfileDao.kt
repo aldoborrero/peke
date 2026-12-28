@@ -2,6 +2,7 @@ package dev.aldoborrero.peke.kids.data
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
@@ -31,6 +32,13 @@ interface KidProfileDao {
 
     @Query("SELECT COUNT(*) FROM kid_profiles WHERE serverId=:serverId")
     fun observeCountForServer(serverId: UUID): Flow<Int>
+
+    // A GET started before a PUT can arrive afterwards. Compare and write in the same Room transaction.
+    @Transaction
+    suspend fun storeIfCurrent(profile: KidProfile) {
+        val cached = get(profile.userId)
+        if (cached == null || cached.revision <= profile.revision) upsert(profile)
+    }
 
     @Upsert
     suspend fun upsert(profile: KidProfile)

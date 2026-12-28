@@ -201,6 +201,35 @@ class KidsApiTest {
         }
 
     @Test
+    fun `stats asks for the selected kid's week with the grant and decodes the dashboard figures`() =
+        runTest {
+            val server = FakeKidsServer()
+            val api = server.api(StandardTestDispatcher(testScheduler))
+            val caller = KidsCaller("tok", userId)
+            val other = UUID(0, 2)
+            val path = "/Kids/Users/$other/Stats"
+            server.on(
+                "GET",
+                path,
+                200,
+                """{"UserId":"$other","AdvancedStats":true,"Days":[{"Day":"2026-11-19","UsedMinutes":19}],
+                    "TopSeries":[{"Name":"Animals","Minutes":12}],"Breaks":[{"Day":"2026-11-19","Count":2}]}""",
+            )
+            val stats = (api.stats("http://jf.local", caller, "g-1", other, 7) as KidsResult.Ok).value
+            val request = server.requests.single()
+            assertEquals("days=7", request.query)
+            assertEquals("g-1", request.headers[KidsApi.GRANT_HEADER])
+            assertEquals(other.toString(), stats.userId)
+            assertTrue(stats.advancedStats)
+            assertEquals(19, stats.days.single().usedMinutes)
+            assertEquals("Animals", stats.topSeries.single().name)
+            assertEquals(2, stats.breaks.single().count)
+
+            server.on("GET", path, 403)
+            assertEquals(KidsResult.Forbidden, api.stats("http://jf.local", caller, "g-1", other, 7))
+        }
+
+    @Test
     fun `a bonus names its id, and undo and break end send the grant`() =
         runTest {
             val server = FakeKidsServer()
