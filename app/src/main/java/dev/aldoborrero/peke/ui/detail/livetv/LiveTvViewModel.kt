@@ -26,13 +26,10 @@ import dev.aldoborrero.peke.ui.detail.series.SeasonEpisode
 import dev.aldoborrero.peke.ui.dot
 import dev.aldoborrero.peke.ui.formatDuration
 import dev.aldoborrero.peke.ui.formatSeasonEpisode
-import dev.aldoborrero.peke.ui.isNotNullOrBlank
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.roundMinutes
-import dev.aldoborrero.peke.ui.showToast
 import dev.aldoborrero.peke.util.DataLoadingState
-import dev.aldoborrero.peke.util.ExceptionHandler
 import dev.aldoborrero.peke.util.LoadingState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
@@ -301,8 +298,6 @@ class LiveTvViewModel
                                     } else {
                                         null
                                     },
-                                isRecording = dto.timerId.isNotNullOrBlank(),
-                                isSeriesRecording = dto.seriesTimerId.isNotNullOrBlank(),
                                 isRepeat = dto.isRepeat ?: false,
                                 category = category,
                                 imageUrl =
@@ -350,8 +345,6 @@ class LiveTvViewModel
                                         name = context.getString(R.string.no_data),
                                         subtitle = null,
                                         seasonEpisode = null,
-                                        isRecording = false,
-                                        isSeriesRecording = false,
                                         isRepeat = false,
                                         category = ProgramCategory.FAKE,
                                     )
@@ -405,8 +398,6 @@ class LiveTvViewModel
                             name = context.getString(R.string.no_data),
                             subtitle = null,
                             seasonEpisode = null,
-                            isRecording = false,
-                            isSeriesRecording = false,
                             isRepeat = false,
                             category = ProgramCategory.FAKE,
                         )
@@ -450,46 +441,6 @@ class LiveTvViewModel
                 } catch (ex: Exception) {
                     Timber.e(ex, "Error fetching program $programId")
                     _programDialogState.update { it.copy(loading = DataLoadingState.Error(ex)) }
-                }
-            }
-        }
-
-        fun cancelRecording(
-            series: Boolean,
-            timerId: String?,
-        ) {
-            viewModelScope.launchIO(ExceptionHandler(autoToast = true)) {
-                try {
-                    val result = liveTvService.cancelRecording(series, timerId)
-                    if (result) {
-                        state.value.let {
-                            refreshPrograms(it.channels, it.programs.range)
-                        }
-                    }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error canceling timer %s, series=%s", timerId, series)
-                    showToast(context, "Error: ${ex.localizedMessage}")
-                }
-            }
-        }
-
-        fun record(
-            programId: UUID,
-            series: Boolean,
-        ) {
-            viewModelScope.launchIO {
-                try {
-                    liveTvService.record(programId, series)
-                    state.value.let {
-                        refreshPrograms(it.channels, it.programs.range)
-                    }
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error recording %s, series=%s", programId, series)
-                    showToast(context, "Error: ${ex.localizedMessage}")
                 }
             }
         }
@@ -608,8 +559,6 @@ data class TvProgram(
     val subtitle: String?,
     val overview: String? = null,
     val seasonEpisode: SeasonEpisode?,
-    val isRecording: Boolean,
-    val isSeriesRecording: Boolean,
     val isRepeat: Boolean,
     val category: ProgramCategory?,
     val officialRating: String? = null,
@@ -680,8 +629,6 @@ data class TvProgram(
             subtitle = null,
             overview = null,
             seasonEpisode = null,
-            isRecording = false,
-            isSeriesRecording = false,
             isRepeat = false,
             category = ProgramCategory.FAKE,
         )

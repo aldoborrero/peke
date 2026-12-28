@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Text
-import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.filter.DefaultForGenresFilterOptions
 import dev.aldoborrero.peke.data.filter.DefaultForStudiosFilterOptions
 import dev.aldoborrero.peke.kids.LocalKidsMode
@@ -20,18 +18,15 @@ import dev.aldoborrero.peke.kids.ui.KidsTimesUpPage
 import dev.aldoborrero.peke.kids.ui.isGrownUp
 import dev.aldoborrero.peke.kids.ui.rules.KidRulesPage
 import dev.aldoborrero.peke.preferences.UserPreferences
-import dev.aldoborrero.peke.ui.components.ErrorMessage
 import dev.aldoborrero.peke.ui.components.ItemGrid
 import dev.aldoborrero.peke.ui.components.LicenseInfo
 import dev.aldoborrero.peke.ui.data.MovieSortOptions
 import dev.aldoborrero.peke.ui.data.rememberSortOptions
 import dev.aldoborrero.peke.ui.detail.CollectionFolderGeneric
-import dev.aldoborrero.peke.ui.detail.CollectionFolderLiveTv
 import dev.aldoborrero.peke.ui.detail.CollectionFolderMovie
 import dev.aldoborrero.peke.ui.detail.CollectionFolderMusic
 import dev.aldoborrero.peke.ui.detail.CollectionFolderPhotoAlbum
 import dev.aldoborrero.peke.ui.detail.CollectionFolderPlaylist
-import dev.aldoborrero.peke.ui.detail.CollectionFolderRecordings
 import dev.aldoborrero.peke.ui.detail.CollectionFolderTv
 import dev.aldoborrero.peke.ui.detail.DebugPage
 import dev.aldoborrero.peke.ui.detail.FavoritesPage
@@ -40,6 +35,7 @@ import dev.aldoborrero.peke.ui.detail.PersonPage
 import dev.aldoborrero.peke.ui.detail.PlaylistDetails
 import dev.aldoborrero.peke.ui.detail.collection.CollectionDetails
 import dev.aldoborrero.peke.ui.detail.episode.EpisodeDetails
+import dev.aldoborrero.peke.ui.detail.livetv.TvGuideGrid
 import dev.aldoborrero.peke.ui.detail.movie.MovieDetails
 import dev.aldoborrero.peke.ui.detail.music.AlbumDetailsPage
 import dev.aldoborrero.peke.ui.detail.music.ArtistDetailsPage
@@ -56,8 +52,6 @@ import dev.aldoborrero.peke.ui.preferences.subtitle.SubtitleStylePage
 import dev.aldoborrero.peke.ui.preferences.user.UserProfilePreferencesPage
 import dev.aldoborrero.peke.ui.search.SearchPage
 import dev.aldoborrero.peke.ui.slideshow.SlideshowPage
-import dev.aldoborrero.peke.ui.util.LocalInterfaceCustomization
-import dev.aldoborrero.peke.ui.util.RestrictedFeature
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import timber.log.Timber
@@ -355,20 +349,6 @@ internal fun DestinationPage(
             )
         }
 
-        is Destination.Recordings -> {
-            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
-            if (LocalInterfaceCustomization.current.allows(RestrictedFeature.LIVE_TV_RECORDINGS)) {
-                CollectionFolderRecordings(
-                    preferences,
-                    destination.itemId,
-                    false,
-                    modifier,
-                )
-            } else {
-                ErrorMessage(stringResource(R.string.kids_not_available), null, modifier)
-            }
-        }
-
         is Destination.ItemGrid<*> -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             ItemGrid(
@@ -467,10 +447,10 @@ fun CollectionFolder(
         }
 
         CollectionType.LIVETV -> {
-            CollectionFolderLiveTv(
+            TvGuideGrid(
                 preferences = preferences,
-                destination = destination,
-                modifier = modifier,
+                onRowPosition = {},
+                modifier = modifier.fillMaxSize(),
             )
         }
 

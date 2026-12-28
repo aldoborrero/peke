@@ -45,8 +45,10 @@ class KidsHomeRowsTest {
     }
 
     @Test
-    fun `live tv and music libraries are left out`() {
-        val rows = KidsHomeRows.build(KidProfile(userId = 1), listOf(liveTv, music, cartoons)).rows
+    fun `live tv music and recording folders are left out of libraries and new releases`() {
+        val recordings = movies.copy(isRecordingFolder = true)
+        val rows = KidsHomeRows.build(KidProfile(userId = 1), listOf(liveTv, music, recordings, cartoons)).rows
+        assertEquals(listOf(cartoons.itemId), rows.filterIsInstance<HomeRowConfig.RecentlyAdded>().map { it.parentId })
         val parents = rows.filterIsInstance<HomeRowConfig.ByParent>().map { it.parentId }
         assertEquals(listOf(cartoons.itemId), parents)
     }

@@ -20,7 +20,6 @@ import dev.aldoborrero.peke.kids.server.KidsResult
 import dev.aldoborrero.peke.kids.ui.kidsInterfaceCustomization
 import dev.aldoborrero.peke.kids.ui.kidsNavDrawerItems
 import dev.aldoborrero.peke.ui.nav.NavDrawerItem
-import dev.aldoborrero.peke.ui.util.RestrictedFeature
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -213,7 +212,6 @@ class KidsLiveTvTest {
         assertEquals(listOf(NavDrawerItem.Favorites, NavDrawerItem.LiveTv), kidsNavDrawerItems(liveTv = true))
         val customization = kidsInterfaceCustomization(profile, liveTv = true)
         assertEquals(kidsNavDrawerItems(liveTv = true), customization.navDrawerItems)
-        assertFalse(customization.allows(RestrictedFeature.LIVE_TV_RECORDINGS))
         assertEquals(listOf(NavDrawerItem.Favorites), kidsInterfaceCustomization(profile).navDrawerItems)
     }
 

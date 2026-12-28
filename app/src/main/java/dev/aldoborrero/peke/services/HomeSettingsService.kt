@@ -39,7 +39,6 @@ import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import dev.aldoborrero.peke.util.GetLiveTvChannelsRequestHandler
 import dev.aldoborrero.peke.util.GetPersonsHandler
 import dev.aldoborrero.peke.util.GetProgramsDtoHandler
-import dev.aldoborrero.peke.util.GetRecordingsRequestHandler
 import dev.aldoborrero.peke.util.GetStudiosRequestHandler
 import dev.aldoborrero.peke.util.HomeRowLoadingState
 import dev.aldoborrero.peke.util.HomeRowLoadingState.Success
@@ -76,7 +75,6 @@ import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
 import org.jellyfin.sdk.model.api.request.GetPersonsRequest
-import org.jellyfin.sdk.model.api.request.GetRecordingsRequest
 import org.jellyfin.sdk.model.api.request.GetStudiosRequest
 import timber.log.Timber
 import java.io.File
@@ -363,14 +361,6 @@ class HomeSettingsService
                             )
                             val config =
                                 when (sectionType) {
-                                    HomeSectionType.ACTIVE_RECORDINGS -> {
-                                        HomeRowConfigDisplay(
-                                            id = id++,
-                                            title = ResStringProvider(R.string.active_recordings),
-                                            config = HomeRowConfig.Recordings(),
-                                        )
-                                    }
-
                                     HomeSectionType.RESUME -> {
                                         HomeRowConfigDisplay(
                                             id = id++,
@@ -584,14 +574,6 @@ class HomeSettingsService
                             ResStringProvider(formatTypeName(config.kind)),
                         )
                     HomeRowConfigDisplay(id, name, config)
-                }
-
-                is HomeRowConfig.Recordings -> {
-                    HomeRowConfigDisplay(
-                        id = id,
-                        title = ResStringProvider(R.string.active_recordings),
-                        config,
-                    )
                 }
 
                 is HomeRowConfig.TvPrograms -> {
@@ -1148,41 +1130,6 @@ class HomeSettingsService
                     }
                 }
 
-                is HomeRowConfig.Recordings -> {
-                    val request =
-                        GetRecordingsRequest(
-                            userId = userDto.id,
-                            isInProgress = true,
-                            fields = HomeItemFields,
-                            limit = limit,
-                            enableImages = true,
-                            enableUserData = true,
-                            enableTotalRecordCount = false,
-                        )
-                    if (usePaging) {
-                        ApiRequestPager(
-                            api,
-                            request,
-                            GetRecordingsRequestHandler,
-                            scope,
-                            useSeriesForPrimary = row.viewOptions.useSeries,
-                        ).init()
-                    } else {
-                        api.liveTvApi
-                            .getRecordings(request)
-                            .content.items
-                            .map { BaseItem(it, row.viewOptions.useSeries) }
-                    }.let {
-                        Success(
-                            ResStringProvider(R.string.active_recordings),
-                            it,
-                            row.viewOptions,
-                            rowType = row,
-                            showViewMore = it.size >= limit,
-                        )
-                    }
-                }
-
                 is HomeRowConfig.TvPrograms -> {
                     val request = LiveRow.request(userDto.id, limit)
                     if (usePaging) {
@@ -1331,7 +1278,6 @@ enum class HomeSectionType(
     NONE("none"),
     SMALL_LIBRARY_TILES("smalllibrarytitles"),
     LIBRARY_BUTTONS("librarybuttons"),
-    ACTIVE_RECORDINGS("activerecordings"),
     RESUME("resume"),
     RESUME_AUDIO("resumeaudio"),
     LATEST_MEDIA("latestmedia"),

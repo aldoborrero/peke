@@ -3,14 +3,11 @@
     <string name="app_name_long" translatable="false">Peke for Jellyfin</string>
 
     <string name="about">About</string>
-    <string name="active_recordings">Active Recordings</string>
     <string name="add_favorite">Favorite</string>
     <string name="audio">Audio</string>
     <string name="birthplace">Birthplace</string>
     <string name="bitrate">Bitrate</string>
     <string name="born">Born</string>
-    <string name="cancel_recording">Cancel Recording</string>
-    <string name="cancel_series_recording">Cancel Series Recording</string>
     <string name="cancel">Cancel</string>
     <string name="chapters">Chapters</string>
     <string name="choose_stream">Choose %1$s</string>
@@ -76,7 +73,6 @@
     <string name="no_data">No data</string>
     <string name="no_results">No results</string>
     <string name="no_servers_found">No servers found</string>
-    <string name="no_scheduled_recordings">No scheduled recordings</string>
     <string name="no_update_available">No update available</string>
     <string name="none">None</string>
     <string name="only_forced_subtitles">Only Forced Subtitles</string>
@@ -98,11 +94,8 @@
     <string name="recap">Recap</string>
     <string name="recently_added_in">Recently added in %1$s</string>
     <string name="recently_added">Recently added</string>
-    <string name="recently_recorded">Recently Recorded</string>
     <string name="recently_released">Recently Released</string>
     <string name="recommended">Recommended</string>
-    <string name="record_program">Record Program</string>
-    <string name="record_series">Record Series</string>
     <string name="remove_favorite">Unfavorite</string>
     <string name="restart">Restart</string>
     <string name="resume">Resume</string>
@@ -148,8 +141,6 @@
     <string name="time_left">%1$s left</string>
     <string name="top_unwatched">Top Rated Unwatched</string>
     <string name="trailers_title">Trailers</string>
-    <string name="tv_dvr_schedule">DVR Schedule</string>
-    <string name="tv_guide">Guide</string>
     <string name="tv_season">Season</string>
     <string name="tv_seasons">Seasons</string>
     <string name="season_episode_number">S%1$d E%2$d</string>

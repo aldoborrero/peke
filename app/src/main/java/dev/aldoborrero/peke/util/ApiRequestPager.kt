@@ -31,7 +31,6 @@ import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest
 import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import org.jellyfin.sdk.model.api.request.GetPlaylistItemsRequest
-import org.jellyfin.sdk.model.api.request.GetRecordingsRequest
 import org.jellyfin.sdk.model.api.request.GetResumeItemsRequest
 import org.jellyfin.sdk.model.api.request.GetStudiosRequest
 import org.jellyfin.sdk.model.api.request.GetSuggestionsRequest
@@ -345,26 +344,6 @@ object GetStudiosRequestHandler : RequestHandler<GetStudiosRequest> {
 }
 
 @Serializable
-object GetRecordingsRequestHandler : RequestHandler<GetRecordingsRequest> {
-    override fun prepare(
-        request: GetRecordingsRequest,
-        startIndex: Int,
-        limit: Int,
-        enableTotalRecordCount: Boolean,
-    ): GetRecordingsRequest =
-        request.copy(
-            startIndex = startIndex,
-            limit = limit,
-            enableTotalRecordCount = enableTotalRecordCount,
-        )
-
-    override suspend fun execute(
-        api: ApiClient,
-        request: GetRecordingsRequest,
-    ): Response<BaseItemDtoQueryResult> = api.liveTvApi.getRecordings(request)
-}
-
-@Serializable
 object GetLiveTvChannelsRequestHandler : RequestHandler<GetLiveTvChannelsRequest> {
     override fun prepare(
         request: GetLiveTvChannelsRequest,
@@ -416,7 +395,6 @@ val requestSerializersModule =
             subclass(GetProgramsDto::class)
             subclass(GetPersonsRequest::class)
             subclass(GetStudiosRequest::class)
-            subclass(GetRecordingsRequest::class)
             subclass(GetLiveTvChannelsRequest::class)
             subclass(GetArtistsHandler::class)
         }

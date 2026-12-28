@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,8 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,12 +33,8 @@ import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.ui.components.CircularProgress
 import dev.aldoborrero.peke.ui.components.ErrorMessage
 import dev.aldoborrero.peke.ui.components.TextButton
-import dev.aldoborrero.peke.ui.ifElse
-import dev.aldoborrero.peke.ui.isNotNullOrBlank
 import dev.aldoborrero.peke.ui.seasonEpisode
 import dev.aldoborrero.peke.ui.tryRequestFocus
-import dev.aldoborrero.peke.ui.util.LocalInterfaceCustomization
-import dev.aldoborrero.peke.ui.util.RestrictedFeature
 import dev.aldoborrero.peke.util.DataLoadingState
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -50,14 +42,10 @@ import java.time.ZoneId
 @Composable
 fun ProgramDialog(
     state: DataLoadingState<BaseItem>,
-    canRecord: Boolean,
     onDismissRequest: () -> Unit,
     onWatch: (BaseItem) -> Unit,
-    onRecord: (BaseItem, series: Boolean) -> Unit,
-    onCancelRecord: (BaseItem, series: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val recordAllowed = canRecord && LocalInterfaceCustomization.current.allows(RestrictedFeature.LIVE_TV_RECORDINGS)
     Dialog(
         onDismissRequest = onDismissRequest,
     ) {
@@ -95,8 +83,6 @@ fun ProgramDialog(
                         val item = st.data
                         val now = LocalDateTime.now()
                         val dto = item.data
-                        val isRecording = dto.timerId.isNotNullOrBlank()
-                        val isSeriesRecording = dto.seriesTimerId.isNotNullOrBlank()
                         LaunchedEffect(Unit) { focusRequester.tryRequestFocus() }
                         Text(
                             text = item.name ?: "",
@@ -161,116 +147,11 @@ fun ProgramDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.PlayArrow,
-                                            contentDescription = stringResource(R.string.delete),
+                                            contentDescription = null,
                                         )
                                         Text(
                                             text = stringResource(R.string.watch_live),
                                         )
-                                    }
-                                }
-                            }
-                            if (recordAllowed) {
-                                val recordFocusRequester = remember { FocusRequester() }
-                                LazyRow(
-                                    horizontalArrangement =
-                                        Arrangement.spacedBy(
-                                            16.dp,
-                                            Alignment.CenterHorizontally,
-                                        ),
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .focusRestorer(recordFocusRequester),
-                                ) {
-                                    if (dto.isSeries ?: false) {
-                                        item {
-                                            TextButton(
-                                                onClick = {
-                                                    if (isSeriesRecording) {
-                                                        onCancelRecord.invoke(item, true)
-                                                    } else {
-                                                        onRecord.invoke(item, true)
-                                                    }
-                                                },
-                                                modifier =
-                                                    Modifier.focusRequester(recordFocusRequester),
-                                            ) {
-                                                Row(
-                                                    horizontalArrangement =
-                                                        Arrangement.spacedBy(
-                                                            4.dp,
-                                                        ),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    if (isSeriesRecording) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Close,
-                                                            contentDescription = null,
-                                                            tint = Color.Red,
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text =
-                                                            if (isSeriesRecording) {
-                                                                stringResource(
-                                                                    R.string.cancel_series_recording,
-                                                                )
-                                                            } else {
-                                                                stringResource(R.string.record_series)
-                                                            },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (dto.endDate?.isAfter(LocalDateTime.now()) ?: true) {
-                                        // Only show program specific recording button if it hasn't finished yet
-                                        item {
-                                            TextButton(
-                                                onClick = {
-                                                    if (isRecording) {
-                                                        onCancelRecord.invoke(item, false)
-                                                    } else {
-                                                        onRecord.invoke(item, false)
-                                                    }
-                                                },
-                                                modifier =
-                                                    Modifier.ifElse(
-                                                        !(dto.isSeries ?: false),
-                                                        Modifier.focusRequester(
-                                                            recordFocusRequester,
-                                                        ),
-                                                    ),
-                                            ) {
-                                                Row(
-                                                    horizontalArrangement =
-                                                        Arrangement.spacedBy(
-                                                            4.dp,
-                                                        ),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    if (isRecording) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Close,
-                                                            contentDescription = null,
-                                                            tint = Color.Red,
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text =
-                                                            if (isRecording) {
-                                                                stringResource(
-                                                                    R.string.cancel_recording,
-                                                                )
-                                                            } else {
-                                                                stringResource(
-                                                                    R.string.record_program,
-                                                                )
-                                                            },
-                                                    )
-                                                }
-                                            }
-                                        }
                                     }
                                 }
                             }

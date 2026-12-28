@@ -74,7 +74,6 @@ class TestHomeRowSamples {
                     viewOptions = HomeRowViewOptions(),
                 ),
                 HomeRowConfig.Favorite(kind = BaseItemKind.SERIES),
-                HomeRowConfig.Recordings(),
                 HomeRowConfig.TvPrograms(),
                 HomeRowConfig.TvChannels(),
                 HomeRowConfig.Suggestions(parentId = UUID.randomUUID()),
@@ -96,7 +95,6 @@ class TestHomeRowSamples {
                 is HomeRowConfig.ByParent -> foundTypes.add(it::class)
                 is HomeRowConfig.GetItems -> foundTypes.add(it::class)
                 is HomeRowConfig.Favorite -> foundTypes.add(it::class)
-                is HomeRowConfig.Recordings -> foundTypes.add(it::class)
                 is HomeRowConfig.TvPrograms -> foundTypes.add(it::class)
                 is HomeRowConfig.Suggestions -> foundTypes.add(it::class)
                 is HomeRowConfig.TvChannels -> foundTypes.add(it::class)
@@ -121,7 +119,7 @@ class TestHomeRowSamples {
     }
 
     @Test
-    fun `Parse list of rows with an unknown type`() {
+    fun `Legacy recording rows and unknown types are skipped without losing video rows`() {
         val service =
             HomeSettingsService(
                 context = mockk(),
@@ -145,6 +143,9 @@ class TestHomeRowSamples {
                     "parentId": "1dd1c2fd-2e1b-48e4-ba94-17a2350fe9cf"
                 },
                 {
+                    "type": "Recordings"
+                },
+                {
                     "type": "Does not exist",
                     "viewOptions": {}
                 }
@@ -153,6 +154,6 @@ class TestHomeRowSamples {
 
         val jsonElement = service.jsonParser.parseToJsonElement(str)
         val settings = service.decode(jsonElement)
-        Assert.assertEquals(1, settings.rows.size)
+        Assert.assertTrue(settings.rows.single() is HomeRowConfig.RecentlyAdded)
     }
 }

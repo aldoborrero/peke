@@ -154,6 +154,7 @@ class NavDrawerService
                 api.userViewsApi
                     .getUserViews(userId = userId)
                     .content.items
+            // Only identify DVR folders to exclude them, even if they look like ordinary libraries.
             val recordingFolders =
                 if (tvAccess) {
                     try {
@@ -175,14 +176,14 @@ class NavDrawerService
                 }
             val libraries =
                 userViews
-                    .filter { it.collectionType in supportedCollectionTypes || it.id in recordingFolders }
+                    .filter { it.collectionType in supportedCollectionTypes && it.id !in recordingFolders }
                     .map {
                         Library(
                             itemId = it.id,
                             name = it.name ?: "",
                             type = it.type,
                             collectionType = it.collectionType ?: CollectionType.UNKNOWN,
-                            isRecordingFolder = it.id in recordingFolders,
+                            isRecordingFolder = false,
                         )
                     }
             return libraries
@@ -204,15 +205,11 @@ class NavDrawerService
                 allLibraries
                     .map {
                         val destination =
-                            if (it.isRecordingFolder) {
-                                Destination.Recordings(it.itemId)
-                            } else {
-                                Destination.MediaItem(
-                                    it.itemId,
-                                    it.type,
-                                    it.collectionType,
-                                )
-                            }
+                            Destination.MediaItem(
+                                it.itemId,
+                                it.type,
+                                it.collectionType,
+                            )
                         ServerNavDrawerItem(
                             itemId = it.itemId,
                             name = it.name,

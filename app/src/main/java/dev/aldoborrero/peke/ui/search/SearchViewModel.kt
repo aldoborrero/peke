@@ -451,41 +451,6 @@ class SearchViewModel
             }
         }
 
-        fun cancelRecording(
-            series: Boolean,
-            timerId: String?,
-        ) {
-            viewModelScope.launchIO(ExceptionHandler(autoToast = true)) {
-                try {
-                    val result = liveTvService.cancelRecording(series, timerId)
-                    // TODO update program card?
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error canceling timer %s, series=%s", timerId, series)
-                    showToast(context, "Error: ${ex.localizedMessage}")
-                }
-            }
-        }
-
-        fun record(
-            programId: UUID,
-            series: Boolean,
-        ) {
-            viewModelScope.launchIO {
-                try {
-                    liveTvService.record(programId, series)
-                    // TODO update program card?
-                    refreshItem(programId)
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error recording %s, series=%s", programId, series)
-                    showToast(context, "Error: ${ex.localizedMessage}")
-                }
-            }
-        }
-
         fun onClickExcludeSearchableType(type: BaseItemKind) {
             viewModelScope.launchIO {
                 try {

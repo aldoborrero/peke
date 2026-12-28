@@ -93,8 +93,6 @@
     <string name="settings">Configuración</string>
     <string name="critic_rating">Calificación de la crítica</string>
     <string name="recap">Resumen</string>
-    <string name="record_program">Grabar Programa</string>
-    <string name="record_series">Grabar serie</string>
     <string name="remove_favorite">Quitar de favoritos</string>
     <string name="show_debug_info">Mostrar información de depuración</string>
     <string name="show">Mostrar</string>
@@ -102,9 +100,6 @@
     <string name="skip">Saltar</string>
     <string name="sort_by_date_episode_added">Ordenar por fecha de inclusión del episodio</string>
     <string name="about">Acerca de</string>
-    <string name="active_recordings">Grabaciones activas</string>
-    <string name="cancel_recording">Cancelar grabación</string>
-    <string name="cancel_series_recording">Cancelar grabación de la serie</string>
     <string name="clear_image_cache">Borrar caché de imágenes</string>
     <string name="community_rating">Valoración de la comunidad</string>
     <string name="compose_error_message_title">¡Se ha producido un error! Pulsa el botón para enviar los registros a tu servidor.</string>
@@ -133,7 +128,6 @@
     <string name="movies_title">Películas</string>
     <string name="next_up">Siguiente</string>
     <string name="no_data">Sin datos</string>
-    <string name="no_scheduled_recordings">Sin grabaciones programadas</string>
     <string name="no_update_available">No hay actualizaciones disponibles</string>
     <string name="path">Ruta</string>
     <string name="play_count">Reproducciones</string>
@@ -141,7 +135,6 @@
     <string name="playback_debug_info">Mostrar información de depuración de reproducción</string>
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="profile_specific_settings">Configuración del perfil de usuario</string>
-    <string name="recently_recorded">Grabado recientemente</string>
     <string name="recently_released">Lanzado recientemente</string>
     <string name="show_next_up_when">Mostrar “Siguiente”</string>
     <string name="sort_by_date_added">Fecha de inclusión</string>
@@ -149,8 +142,6 @@
     <string name="sort_by_date_released">Fecha de lanzamiento</string>
     <string name="subtitle_download_too_long">La descarga está tardando demasiado, es posible que debas reiniciar la reproducción</string>
     <string name="top_unwatched">Mejor calificados no vistos</string>
-    <string name="tv_dvr_schedule">Programación DVR</string>
-    <string name="tv_guide">Guía</string>
     <string name="tv_season">Temporada</string>
     <string name="tv_seasons">Temporadas</string>
     <string name="unknown">Desconocido</string>

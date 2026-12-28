@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.ui.combinePair
@@ -31,7 +30,6 @@ class MediaManagementService
     constructor(
         @param:ApplicationContext private val context: Context,
         private val api: ApiClient,
-        private val serverRepository: ServerRepository,
         private val userPreferencesService: UserPreferencesService,
     ) {
         private val _deletedItemFlow =
@@ -60,15 +58,7 @@ class MediaManagementService
         ): Boolean {
             Timber.v("canDelete %s: %s", item.id, item.canDelete)
             val enabled = appPreferences.interfacePreferences.enableMediaManagement
-            return enabled &&
-                item.canDelete &&
-                if (item.type == BaseItemKind.RECORDING) {
-                    serverRepository.currentUserDto
-                        ?.policy
-                        ?.enableLiveTvManagement == true
-                } else {
-                    true
-                }
+            return enabled && item.canDelete && item.type != BaseItemKind.RECORDING
         }
 
         suspend fun collectCanDelete(
@@ -87,6 +77,11 @@ class MediaManagementService
          * This item will be sent through [deletedItemFlow] for other services or view models to react.
          */
         suspend fun deleteItem(item: BaseItem): DeleteResult {
+            if (item.type ==
+                BaseItemKind.RECORDING
+            ) {
+                return DeleteResult.Error(UnsupportedOperationException("Live TV recordings are read-only"))
+            }
             try {
                 Timber.i("Deleting %s", item.id)
                 api.libraryApi.deleteItem(item.id)
