@@ -94,6 +94,8 @@ fun createDeviceProfile(
             }
         }
 
+    val audioChannelLimit = if (downMixAudio) 2 else 8
+
     val supportsHevc = mediaTest.supportsHevc()
     val supportsHevcMain10 = mediaTest.supportsHevcMain10()
     val hevcMainLevel = mediaTest.getHevcMainLevel()
@@ -147,11 +149,12 @@ fun createDeviceProfile(
         if (supportsHevc) videoCodec(Codec.Video.HEVC)
         videoCodec(Codec.Video.H264)
 
-        if (preferAc3ForSurround) {
-            audioCodec(*allowedAudioCodecs)
-        } else {
+        if (preferAc3ForSurround && Codec.Audio.AC3 in allowedAudioCodecs) {
             audioCodec(Codec.Audio.AC3)
+        } else {
+            audioCodec(*allowedAudioCodecs)
         }
+        maxAudioChannels = audioChannelLimit.toString()
 
         copyTimestamps = false
         enableSubtitlesInManifest = true
@@ -589,7 +592,7 @@ fun createDeviceProfile(
         type = CodecType.VIDEO_AUDIO
 
         conditions {
-            ProfileConditionValue.AUDIO_CHANNELS lowerThanOrEquals if (downMixAudio) 2 else 8
+            ProfileConditionValue.AUDIO_CHANNELS lowerThanOrEquals audioChannelLimit
         }
     }
 
