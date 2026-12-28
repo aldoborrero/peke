@@ -18,8 +18,6 @@ fun isDirectionalDpad(event: KeyEvent): Boolean =
         event.key == Key.DirectionDownRight ||
         event.key == Key.DirectionDownLeft
 
-fun isDpad(event: KeyEvent): Boolean = event.key == Key.DirectionCenter || isDirectionalDpad(event)
-
 fun isEnterKey(event: KeyEvent) =
     event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter ||
         event.key == Key.ButtonSelect || event.key == Key.ButtonA

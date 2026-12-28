@@ -86,13 +86,6 @@ val HomeItemFields =
         ItemFields.CAN_DELETE,
     )
 
-val PhotoItemFields =
-    DetailItemFields +
-        listOf(
-            ItemFields.WIDTH,
-            ItemFields.HEIGHT,
-        )
-
 /** A programme's fields: its channel, and the channel's logo tag for the live cards (spec 034) */
 val ProgramItemFields = DetailItemFields + listOf(ItemFields.CHANNEL_INFO, ItemFields.CHANNEL_IMAGE)
 

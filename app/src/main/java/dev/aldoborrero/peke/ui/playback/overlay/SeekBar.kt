@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,59 +55,6 @@ import dev.aldoborrero.peke.ui.theme.cpx
 import kotlinx.coroutines.FlowPreview
 import timber.log.Timber
 import kotlin.time.Duration
-
-/**
- * This is a seek bar which seeks by a percentage of the duration instead of a fixed amount of time
- *
- * For example, if [intervals] is 10, then each seek will be 10% of total media duration
- */
-@Composable
-fun SteppedSeekBarImpl(
-    progress: Float,
-    durationMs: Long,
-    bufferedProgress: Float,
-    onSeek: (Long) -> Unit,
-    controllerViewState: ControllerViewState,
-    modifier: Modifier = Modifier,
-    intervals: Int = 10,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    enabled: Boolean = true,
-) {
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    var hasSeeked by remember { mutableStateOf(false) }
-    var seekProgress by remember { mutableFloatStateOf(progress) }
-    val progressToUse = if (isFocused && hasSeeked) seekProgress else progress
-    LaunchedEffect(isFocused) {
-        if (!isFocused) hasSeeked = false
-    }
-
-    val offset = 1f / intervals
-
-    val seek = { percent: Float ->
-        onSeek((percent * durationMs).toLong())
-    }
-
-    SeekBarDisplay(
-        enabled = enabled,
-        progress = progressToUse,
-        bufferedProgress = bufferedProgress,
-        durationMs = durationMs,
-        onLeft = { multiplier ->
-            controllerViewState.pulseControls()
-            seekProgress = (progressToUse - offset * multiplier).coerceAtLeast(0f)
-            hasSeeked = true
-            seek(seekProgress)
-        },
-        onRight = { multiplier ->
-            controllerViewState.pulseControls()
-            seekProgress = (progressToUse + offset * multiplier).coerceAtMost(1f)
-            hasSeeked = true
-            seek(seekProgress)
-        },
-        interactionSource = interactionSource,
-        modifier = modifier,
-    )
-}
 
 /**
  * A read-only seek bar for showing progress without taking focus or handling D-Pad input.
@@ -191,7 +137,6 @@ fun IntervalSeekBarImpl(
  * Actually renders the seek bar. It has callbacks for when the user moves to the left or right
  *
  * @see IntervalSeekBarImpl
- * @see SteppedSeekBarImpl
  */
 @Composable
 private fun SeekBarDisplay(
