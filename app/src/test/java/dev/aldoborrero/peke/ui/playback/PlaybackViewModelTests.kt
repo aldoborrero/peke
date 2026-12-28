@@ -47,6 +47,7 @@ import dev.aldoborrero.peke.util.LoadingState
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.configure
 import dev.aldoborrero.peke.util.reset
+import io.mockk.Called
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -65,15 +66,18 @@ import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
+import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.api.operations.MediaInfoApi
 import org.jellyfin.sdk.api.operations.MediaSegmentsApi
+import org.jellyfin.sdk.api.operations.PlayStateApi
 import org.jellyfin.sdk.api.operations.UserLibraryApi
 import org.jellyfin.sdk.api.operations.VideosApi
 import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentDtoQueryResult
 import org.jellyfin.sdk.model.api.MediaSegmentType
@@ -306,6 +310,89 @@ class PlaybackViewModelTests {
             ?.let { throw it }
         return viewModel
     }
+
+    private fun assertPlaybackUri(expected: String) {
+        val item = slot<MediaItem>()
+        verify(exactly = 1) { mockPlayer.setMediaItem(capture(item), any<Long>()) }
+        val uri = item.captured.localConfiguration?.uri
+        Assert.assertEquals(expected, uri.toString())
+    }
+
+    @Test
+    fun `Direct play uses each opened channel stream for playback and stop`() =
+        runTest(testDispatcher) {
+            val playState = mockk<PlayStateApi>()
+            every { mockApi.playStateApi } returns playState
+            coEvery { playState.reportPlaybackStopped(any()) } returns successResponse(Unit)
+
+            for (number in 1..3) {
+                val channel = movie().copy(type = BaseItemKind.TV_CHANNEL)
+                val streamId = "opened-stream-$number"
+                val sessionId = "session-$number"
+                val source = mediaSource.copy(liveStreamId = streamId)
+                val url = "$videoStreamUrl?liveStreamId=$streamId"
+                coEvery { mockUserLibraryApi.getItem(channel.id) } returns successResponse(channel)
+                coEvery { mockMediaInfoApi.getPostedPlaybackInfo(channel.id, any()) } returns
+                    successResponse(PlaybackInfoResponse(mediaSources = listOf(source), playSessionId = sessionId))
+                every {
+                    mockVideosApi.getVideoStreamUrl(
+                        itemId = channel.id,
+                        mediaSourceId = source.id,
+                        liveStreamId = streamId,
+                        static = true,
+                        tag = source.eTag,
+                        playSessionId = sessionId,
+                    )
+                } returns url
+
+                val viewModel = createViewModel(Destination.Playback(channel.id, 0L))
+
+                assertPlaybackUri(url)
+                viewModel.release()
+                testScheduler.advanceUntilIdle()
+                coVerify(exactly = 1) {
+                    playState.reportPlaybackStopped(
+                        match { it.itemId == channel.id && it.liveStreamId == streamId && it.playSessionId == sessionId },
+                    )
+                }
+                clearMocks(mockPlayer, answers = false)
+            }
+        }
+
+    @Test
+    fun `Direct play of a movie requests a static URL without a live stream ID`() =
+        runTest(testDispatcher) {
+            coEvery { mockUserLibraryApi.getItem(movie.id) } returns successResponse(movie)
+
+            createViewModel(Destination.Playback(movie.id, 0L))
+
+            verify(exactly = 1) {
+                mockVideosApi.getVideoStreamUrl(
+                    itemId = movie.id,
+                    mediaSourceId = mediaSource.id,
+                    liveStreamId = null,
+                    static = true,
+                    tag = mediaSource.eTag,
+                    playSessionId = playSessionId,
+                )
+            }
+            assertPlaybackUri(videoStreamUrl)
+        }
+
+    @Test
+    fun `Remote direct play keeps the original URL even with a live stream ID`() =
+        runTest(testDispatcher) {
+            val url = "https://example.org/live.ts?channel=1&format=a%2Bb"
+            val source = mediaSource.copy(isRemote = true, path = url, liveStreamId = "opened-stream")
+            coEvery { mockUserLibraryApi.getItem(movie.id) } returns successResponse(movie)
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } returns
+                successResponse(PlaybackInfoResponse(mediaSources = listOf(source), playSessionId = playSessionId))
+
+            createViewModel(Destination.Playback(movie.id, 0L))
+
+            verify { mockVideosApi wasNot Called }
+            assertPlaybackUri(url)
+        }
 
     @Test
     fun `Never play intros`() =
