@@ -1,6 +1,5 @@
 package dev.aldoborrero.peke.ui.detail.series
 
-import android.content.res.Resources
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,8 +63,6 @@ import dev.aldoborrero.peke.ui.components.ContextMenu
 import dev.aldoborrero.peke.ui.components.ContextMenuActions
 import dev.aldoborrero.peke.ui.components.ContextMenuDialog
 import dev.aldoborrero.peke.ui.components.DeleteButton
-import dev.aldoborrero.peke.ui.components.DialogItem
-import dev.aldoborrero.peke.ui.components.DialogParams
 import dev.aldoborrero.peke.ui.components.ErrorMessage
 import dev.aldoborrero.peke.ui.components.ExpandableFaButton
 import dev.aldoborrero.peke.ui.components.ExpandablePlayButton
@@ -721,68 +717,4 @@ fun SeriesDetailsHeader(
             }
         }
     }
-}
-
-fun buildDialogForSeason(
-    resources: Resources,
-    s: BaseItem,
-    canDelete: Boolean,
-    onClickItem: (BaseItem) -> Unit,
-    markPlayed: (Boolean) -> Unit,
-    onClickPlay: (Boolean) -> Unit,
-    onClickDelete: (BaseItem) -> Unit,
-): DialogParams {
-    val items =
-        buildList {
-            add(
-                DialogItem(resources.getString(R.string.go_to), Icons.Default.PlayArrow) {
-                    onClickItem.invoke(s)
-                },
-            )
-            if (s.data.userData?.played == true) {
-                add(
-                    DialogItem(resources.getString(R.string.mark_unwatched), R.string.fa_eye) {
-                        markPlayed.invoke(false)
-                    },
-                )
-            } else {
-                add(
-                    DialogItem(resources.getString(R.string.mark_watched), R.string.fa_eye_slash) {
-                        markPlayed.invoke(true)
-                    },
-                )
-            }
-            add(
-                DialogItem(
-                    resources.getString(R.string.play),
-                    Icons.Default.PlayArrow,
-                ) {
-                    onClickPlay.invoke(false)
-                },
-            )
-            add(
-                DialogItem(
-                    resources.getString(R.string.shuffle),
-                    R.string.fa_shuffle,
-                ) {
-                    onClickPlay.invoke(true)
-                },
-            )
-            if (canDelete) {
-                add(
-                    DialogItem(
-                        resources.getString(R.string.delete),
-                        Icons.Default.Delete,
-                        iconColor = Color.Red.copy(alpha = .8f),
-                    ) {
-                        onClickDelete.invoke(s)
-                    },
-                )
-            }
-        }
-    return DialogParams(
-        title = s.name ?: resources.getString(R.string.tv_season),
-        fromLongClick = true,
-        items = items,
-    )
 }

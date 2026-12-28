@@ -247,14 +247,6 @@ data class BaseItem(
                 ),
         )
 
-    private fun dateAsIndex(): Int? =
-        data.premiereDate
-            ?.let {
-                it.year.toString() +
-                    it.monthValue.toString().padStart(2, '0') +
-                    it.dayOfMonth.toString().padStart(2, '0')
-            }?.toIntOrNull()
-
     /**
      * Convert this [BaseItem] into a [Destination] to navigate to its page in the app
      */
@@ -333,8 +325,6 @@ data class BaseItem(
             )
     }
 }
-
-val BaseItemDto.aspectRatioFloat: Float? get() = width?.let { w -> height?.let { h -> w.toFloat() / h.toFloat() } }
 
 /** The server strips leading articles (eg "The ") from [BaseItemDto.sortName]. */
 val BaseItemDto.alphabetSortName: String get() = sortName ?: name ?: ""

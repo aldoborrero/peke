@@ -97,10 +97,6 @@ fun Resources.liveTimeLeft(timeLeft: TimeLeft): String =
 /**
  * The time left in full words, for TalkBack: "12 minutes left", "1 hour and 20 minutes left"
  */
-@Composable
-fun timeLeftSpoken(timeLeft: TimeLeft): String = LocalContext.current.resources.liveTimeLeftSpoken(timeLeft)
-
-/** [timeLeftSpoken] outside composition */
 fun Resources.liveTimeLeftSpoken(timeLeft: TimeLeft): String =
     when (timeLeft) {
         TimeLeft.EndingNow -> {
