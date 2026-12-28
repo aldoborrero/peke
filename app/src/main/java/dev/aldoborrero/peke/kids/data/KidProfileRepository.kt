@@ -37,6 +37,7 @@ enum class SaveResult {
      * Pass the parent gate (again) first
      */
     NEEDS_GRANT,
+    UNSUPPORTED_AUTOPLAY,
     UNREACHABLE,
     FAILED,
 }
@@ -195,11 +196,14 @@ class KidProfileRepository
             profile: KidProfile,
         ): SaveResult {
             val auth = parentLockService.auth() ?: return SaveResult.NEEDS_GRANT
-            val body = KidProfileMapper.toUpdate(profile, profile.revision, sendSessionLimit(auth))
+            val plugin = pluginService.state(auth.server.id)
+            // A downgrade can leave a zero in the cache. Never silently change autoplay to save another rule.
+            if (profile.validAutoplayCap == KidProfile.UNLIMITED_AUTOPLAY_CAP && !plugin.has(KidsFeatures.UNLIMITED_AUTOPLAY)) {
+                return SaveResult.UNSUPPORTED_AUTOPLAY
+            }
+            val body = KidProfileMapper.toUpdate(profile, profile.revision, plugin.has(KidsFeatures.SESSION_LIMIT))
             return handle(user, auth, kidsApi.putProfile(auth.server.url, auth.caller, auth.grant, user.id, body))
         }
-
-        private suspend fun sendSessionLimit(auth: KidsAuth) = pluginService.state(auth.server.id).has(KidsFeatures.SESSION_LIMIT)
 
         private suspend fun handle(
             user: JellyfinUser,
@@ -248,7 +252,7 @@ class KidProfileRepository
             user: JellyfinUser,
             obj: JsonObject,
         ) {
-            kidProfileDao.upsert(KidProfileMapper.fromServer(user.rowId, user.serverId, obj))
+            kidProfileDao.storeIfCurrent(KidProfileMapper.fromServer(user.rowId, user.serverId, obj))
             _notKids.update { it - user.rowId }
         }
     }

@@ -130,7 +130,7 @@ class KidRulesViewModelTest {
             }
             val vm = viewModel()
 
-            vm.save(RuleChange.DailyTime(90))
+            vm.save(leo.id, RuleChange.DailyTime(90))
 
             coVerify { repository.save(leo, match { it.dailyAllowanceMinutes == 90 && it.revision == 2L }) }
             assertTrue(vm.state.value.saved)
@@ -146,7 +146,7 @@ class KidRulesViewModelTest {
     fun `the same value is not sent again`() =
         runTest(dispatcher) {
             val vm = viewModel()
-            vm.save(RuleChange.DailyTime(60))
+            vm.save(leo.id, RuleChange.DailyTime(60))
             coVerify(exactly = 0) { repository.save(any(), any()) }
         }
 
@@ -156,7 +156,7 @@ class KidRulesViewModelTest {
             coEvery { repository.save(leo, any()) } returnsMany listOf(SaveResult.NEEDS_GRANT, SaveResult.SAVED)
             val vm = viewModel()
 
-            vm.save(RuleChange.DailyTime(null))
+            vm.save(leo.id, RuleChange.DailyTime(null))
             assertEquals(RuleChange.DailyTime(null), vm.state.value.pending)
             assertFalse(vm.state.value.saved)
 
@@ -172,7 +172,7 @@ class KidRulesViewModelTest {
         runTest(dispatcher) {
             coEvery { repository.save(leo, any()) } returns SaveResult.NEEDS_GRANT
             val vm = viewModel()
-            vm.save(RuleChange.DailyTime(30))
+            vm.save(leo.id, RuleChange.DailyTime(30))
 
             vm.dropPending()
 
@@ -203,7 +203,7 @@ class KidRulesViewModelTest {
             SaveResult.SAVED
         }
         val vm = viewModel(features)
-        vm.save(change)
+        vm.save(leo.id, change)
         assertTrue(vm.state.value.saved)
         val old = KidProfileMapper.toUpdate(before, before.revision, sendSessionLimit = true)
         val new = KidProfileMapper.toUpdate(sent.single(), before.revision, sendSessionLimit = true)
@@ -263,13 +263,13 @@ class KidRulesViewModelTest {
             profile = profile.copy(sessionLimitMinutes = 30)
             val without = viewModel()
             assertFalse(without.state.value.sessionLimitEditable)
-            without.save(RuleChange.SittingLimit(45))
+            without.save(leo.id, RuleChange.SittingLimit(45))
             coVerify(exactly = 0) { repository.save(any(), any()) }
 
             coEvery { repository.save(leo, any()) } returns SaveResult.SAVED
             val with = viewModel(SITTING)
             assertTrue(with.state.value.sessionLimitEditable)
-            with.save(RuleChange.SittingLimit(45))
+            with.save(leo.id, RuleChange.SittingLimit(45))
             coVerify { repository.save(leo, match { it.sessionLimitMinutes == 45 }) }
         }
 
@@ -279,7 +279,7 @@ class KidRulesViewModelTest {
             coEvery { repository.save(leo, any()) } returnsMany listOf(SaveResult.NEEDS_GRANT, SaveResult.SAVED)
             val vm = viewModel()
 
-            vm.save(RuleChange.Autoplay(5))
+            vm.save(leo.id, RuleChange.Autoplay(5))
             assertEquals(RuleChange.Autoplay(5), vm.state.value.pending)
             assertFalse(vm.state.value.saved)
 
@@ -295,7 +295,7 @@ class KidRulesViewModelTest {
         runTest(dispatcher) {
             coEvery { repository.save(leo, any()) } returnsMany listOf(SaveResult.NEEDS_GRANT, SaveResult.SAVED)
             val vm = viewModel()
-            vm.save(RuleChange.Search(true))
+            vm.save(leo.id, RuleChange.Search(true))
             assertEquals(RuleChange.Search(true), vm.state.value.pending)
             vm.retryPending()
             coVerify(exactly = 2) { repository.save(leo, match { it.searchAllowed }) }
@@ -325,7 +325,7 @@ class KidRulesViewModelTest {
         runTest(dispatcher) {
             val vm = viewModel(SITTING)
             assertFalse(vm.state.value.unlimitedAutoplay)
-            vm.save(RuleChange.Autoplay(KidProfile.UNLIMITED_AUTOPLAY_CAP))
+            vm.save(leo.id, RuleChange.Autoplay(KidProfile.UNLIMITED_AUTOPLAY_CAP))
             coVerify(exactly = 0) { repository.save(any(), any()) }
             assertTrue(viewModel("$SITTING,unlimitedAutoplay").state.value.unlimitedAutoplay)
         }
@@ -360,7 +360,7 @@ class KidRulesViewModelTest {
             val vm = viewModel(kids = listOf(leo, lucy))
             vm.select(lucy.id)
 
-            vm.save(RuleChange.DailyTime(90))
+            vm.save(lucy.id, RuleChange.DailyTime(90))
 
             coVerify { repository.save(lucy, match { it.dailyAllowanceMinutes == 90 && it.revision == 5L && it.userId == lucy.rowId }) }
             coVerify(exactly = 0) { repository.save(leo, any()) }
@@ -375,7 +375,7 @@ class KidRulesViewModelTest {
             coEvery { repository.save(lucy, any()) } returnsMany listOf(SaveResult.NEEDS_GRANT, SaveResult.SAVED)
             val vm = viewModel(kids = listOf(leo, lucy))
             vm.select(lucy.id)
-            vm.save(RuleChange.Search(true))
+            vm.save(lucy.id, RuleChange.Search(true))
             assertEquals(RuleChange.Search(true), vm.state.value.pending)
             vm.select(leo.id)
 
@@ -392,7 +392,7 @@ class KidRulesViewModelTest {
             val answer = CompletableDeferred<SaveResult>()
             coEvery { repository.save(leo, any()) } coAnswers { answer.await() }
             val vm = viewModel(kids = listOf(leo, lucy))
-            vm.save(RuleChange.DailyTime(90))
+            vm.save(leo.id, RuleChange.DailyTime(90))
             vm.select(lucy.id)
 
             answer.complete(SaveResult.UNREACHABLE)
@@ -413,7 +413,7 @@ class KidRulesViewModelTest {
             val answer = CompletableDeferred<SaveResult>()
             coEvery { repository.save(leo, any()) } coAnswers { answer.await() }
             val vm = viewModel(kids = listOf(leo, lucy))
-            vm.save(RuleChange.DailyTime(90))
+            vm.save(leo.id, RuleChange.DailyTime(90))
             vm.select(lucy.id)
 
             answer.complete(SaveResult.SAVED)
@@ -429,7 +429,7 @@ class KidRulesViewModelTest {
             val answer = CompletableDeferred<SaveResult>()
             coEvery { repository.save(leo, any()) } coAnswers { answer.await() } andThen SaveResult.SAVED
             val vm = viewModel(kids = listOf(leo, lucy))
-            vm.save(RuleChange.DailyTime(90))
+            vm.save(leo.id, RuleChange.DailyTime(90))
             vm.select(lucy.id)
             answer.complete(SaveResult.NEEDS_GRANT)
             assertEquals(RuleChange.DailyTime(90), vm.state.value.pending)
@@ -463,6 +463,83 @@ class KidRulesViewModelTest {
             val vm = viewModel()
             vm.select(lucy.id)
             assertEquals(leo.id, vm.state.value.kidId)
+        }
+
+    @Test
+    fun `neither a key during selection nor a stale callback after it edits another kid`() =
+        runTest(dispatcher) {
+            val read = CompletableDeferred<KidProfile>()
+            coEvery { dao.get(lucy.rowId) } coAnswers { read.await() }
+            coEvery { repository.refresh(server, lucy) } returns true
+            val vm = viewModel(kids = listOf(leo, lucy))
+            val rendered = requireNotNull(vm.state.value.kidId)
+            vm.select(lucy.id)
+            vm.save(rendered, RuleChange.Search(true))
+            vm.save(lucy.id, RuleChange.Search(true))
+            read.complete(lucyProfile)
+            assertEquals(lucy.id, vm.state.value.kidId)
+            vm.save(rendered, RuleChange.Search(true))
+            coVerify(exactly = 0) { repository.save(any(), any()) }
+        }
+
+    @Test
+    fun `a delayed Room read after refresh cannot roll back a newer save`() =
+        runTest(dispatcher) {
+            val old = lucyProfile
+            val delayed = CompletableDeferred<KidProfile>()
+            var reads = 0
+            coEvery { dao.get(lucy.rowId) } coAnswers { if (++reads == 2) delayed.await() else lucyProfile }
+            coEvery { repository.refresh(server, lucy) } returns true
+            coEvery { repository.save(lucy, any()) } answers {
+                lucyProfile = secondArg<KidProfile>().copy(revision = 6)
+                SaveResult.SAVED
+            }
+            val vm = viewModel(kids = listOf(leo, lucy))
+            vm.select(lucy.id)
+            vm.save(lucy.id, RuleChange.Search(true))
+            delayed.complete(old)
+            assertEquals(lucyProfile, vm.state.value.profile)
+            assertTrue(vm.state.value.saved)
+            assertNull(vm.state.value.error)
+        }
+
+    @Test
+    fun `offline gate pass or a second rejection never asks for the code again`() =
+        runTest(dispatcher) {
+            coEvery { repository.save(leo, any()) } returns SaveResult.NEEDS_GRANT
+            val vm = viewModel()
+            vm.save(leo.id, RuleChange.Search(true))
+            vm.retryPending()
+            vm.retryPending()
+            vm.dropPending()
+            assertNull(vm.state.value.pending)
+            assertEquals(R.string.kids_save_grant_failed, vm.state.value.error)
+            coVerify(exactly = 2) { repository.save(leo, any()) }
+        }
+
+    @Test
+    fun `dismissing the code preserves the other kid's refresh error and discards the original change`() =
+        runTest(dispatcher) {
+            coEvery { repository.save(leo, any()) } returns SaveResult.NEEDS_GRANT
+            coEvery { repository.refresh(server, lucy) } returns false
+            val vm = viewModel(kids = listOf(leo, lucy))
+            vm.save(leo.id, RuleChange.Search(true))
+            vm.select(lucy.id)
+            vm.dropPending()
+            vm.retryPending()
+            assertNull(vm.state.value.pending)
+            assertEquals(R.string.kids_cant_reach_server, vm.state.value.error)
+            coVerify(exactly = 1) { repository.save(leo, any()) }
+            coVerify(exactly = 0) { repository.save(lucy, any()) }
+        }
+
+    @Test
+    fun `turning off a cached unlimited profile after downgrade uses the strictest supported cap`() =
+        runTest(dispatcher) {
+            profile = profile.copy(autoplayEnabled = true, autoplayCap = 0)
+            coEvery { repository.save(leo, any()) } returns SaveResult.SAVED
+            viewModel().save(leo.id, RuleChange.Autoplay(null))
+            coVerify { repository.save(leo, match { !it.autoplayEnabled && it.autoplayCap == 1 }) }
         }
 
     private companion object {

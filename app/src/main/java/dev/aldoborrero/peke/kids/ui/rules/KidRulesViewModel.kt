@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -218,15 +219,24 @@ class KidRulesViewModel
             savedJob?.cancel()
             refreshJob =
                 viewModelScope.launch {
+                    val cached = kidProfileDao.get(kid.rowId)
+                    if (!isActive) return@launch
                     _state.update {
-                        it.copy(kidId = kid.id, kidName = kid.name, profile = kidProfileDao.get(kid.rowId), saved = false, error = null)
+                        it.copy(kidId = kid.id, kidName = kid.name, profile = cached, saved = false, error = null)
                     }
                     val server = server ?: return@launch
                     val answered = kidProfileRepository.refresh(server, kid)
-                    if (shown?.rowId == kid.rowId) {
-                        val fresh = kidProfileDao.get(kid.rowId)
-                        // No answer: the rules shown are the cached ones, and the page says so
-                        _state.update { it.copy(profile = fresh, error = if (answered) it.error else R.string.kids_cant_reach_server) }
+                    val fresh = kidProfileDao.get(kid.rowId)
+                    if (!isActive) return@launch
+                    ifShown(kid) {
+                        // A save may have finished while the refresh or its Room read was suspended.
+                        val current = it.profile
+                        when {
+                            current != null && fresh != null && fresh.revision < current.revision -> it
+                            answered -> it.copy(profile = fresh)
+                            it.saved || it.saving || it.error != null || current != cached -> it
+                            else -> it.copy(error = R.string.kids_cant_reach_server)
+                        }
                     }
                 }
         }
@@ -235,13 +245,20 @@ class KidRulesViewModel
          * Save [change] on the shown kid's profile as last saved. A grant that ran out keeps the change for
          * [retryPending] after the code.
          */
-        fun save(change: RuleChange) {
-            shown?.let { save(it, change) }
+        fun save(
+            id: UUID,
+            change: RuleChange,
+        ) {
+            val kid = shown ?: return
+            val state = _state.value
+            if (kid.id != id || state.kidId != id || state.profile?.userId != kid.rowId || state.saving || state.pending != null) return
+            save(kid, change, retry = false)
         }
 
         private fun save(
             kid: JellyfinUser,
             change: RuleChange,
+            retry: Boolean,
         ) {
             // Without the plugin's sitting limit the PUT wouldn't carry it
             if (change is RuleChange.SittingLimit && !_state.value.sessionLimitEditable) return
@@ -249,14 +266,21 @@ class KidRulesViewModel
             if (change == RuleChange.Autoplay(KidProfile.UNLIMITED_AUTOPLAY_CAP) && !_state.value.unlimitedAutoplay) return
             viewModelScope.launch {
                 saveMutex.withLock {
-                    _state.update { it.copy(saving = true, saved = false, error = null, pending = null) }
+                    _state.update { it.copy(saving = true) }
+                    ifShown(kid) { it.copy(saved = false, error = null) }
                     val latest = kidProfileDao.get(kid.rowId)
                     if (latest == null) {
                         _state.update { it.copy(saving = false) }
                         ifShown(kid) { it.copy(error = R.string.kids_save_failed) }
                         return@withLock
                     }
-                    val changed = change.apply(latest)
+                    // Off must still work after a downgrade, without sending the unsupported remembered cap.
+                    val changed =
+                        if (change == RuleChange.Autoplay(null) && latest.autoplayCap == 0 && !_state.value.unlimitedAutoplay) {
+                            latest.copy(autoplayEnabled = false, autoplayCap = KidProfile.MIN_AUTOPLAY_CAP)
+                        } else {
+                            change.apply(latest)
+                        }
                     if (changed == latest) {
                         showProfile(kid, latest)
                         _state.update { it.copy(saving = false) }
@@ -265,7 +289,7 @@ class KidRulesViewModel
                     val result = kidProfileRepository.save(kid, changed)
                     showProfile(kid, kidProfileDao.get(kid.rowId) ?: latest)
                     _state.update { it.copy(saving = false) }
-                    handle(result, kid, change)
+                    handle(result, kid, change, retry)
                 }
             }
         }
@@ -277,7 +301,10 @@ class KidRulesViewModel
             kid: JellyfinUser,
             profile: KidProfile,
         ) {
-            ifShown(kid) { it.copy(profile = profile) }
+            ifShown(kid) {
+                val current = it.profile
+                if (current != null && current.revision > profile.revision) it else it.copy(profile = profile)
+            }
         }
 
         /**
@@ -288,18 +315,19 @@ class KidRulesViewModel
             kid: JellyfinUser,
             change: (KidRulesState) -> KidRulesState,
         ) {
-            if (shown?.rowId == kid.rowId) _state.update(change)
+            if (shown?.rowId == kid.rowId && _state.value.kidId == kid.id) _state.update(change)
         }
 
         private fun handle(
             result: SaveResult,
             kid: JellyfinUser,
             change: RuleChange,
+            retry: Boolean,
         ) {
             when (result) {
                 SaveResult.SAVED -> {
                     allowanceService.refresh()
-                    if (shown?.rowId != kid.rowId) return
+                    if (shown?.rowId != kid.rowId || _state.value.kidId != kid.id) return
                     _state.update { it.copy(saved = true) }
                     savedJob?.cancel()
                     savedJob =
@@ -311,8 +339,17 @@ class KidRulesViewModel
 
                 // For the kid it was made for, even after a switch (D6)
                 SaveResult.NEEDS_GRANT -> {
-                    pendingKid = kid
-                    _state.update { it.copy(pending = change) }
+                    // Offline verification unlocks the gate but cannot issue a server grant.
+                    if (retry) {
+                        ifShown(kid) { it.copy(error = R.string.kids_save_grant_failed) }
+                    } else {
+                        pendingKid = kid
+                        _state.update { it.copy(pending = change) }
+                    }
+                }
+
+                SaveResult.UNSUPPORTED_AUTOPLAY -> {
+                    ifShown(kid) { it.copy(error = R.string.kids_save_choose_cap) }
                 }
 
                 SaveResult.CONFLICT -> {
@@ -334,18 +371,20 @@ class KidRulesViewModel
          */
         fun retryPending() {
             val pending = _state.value.pending ?: return
-            val kid = pendingKid ?: shown ?: return
+            val kid = pendingKid ?: return
             _state.update { it.copy(pending = null) }
             pendingKid = null
-            save(kid, pending)
+            save(kid, pending, retry = true)
         }
 
         /**
          * The grown-up left the code: the value is dropped, and the page says it wasn't saved
          */
         fun dropPending() {
+            val kid = pendingKid ?: return
             pendingKid = null
-            _state.update { it.copy(pending = null, error = R.string.kids_not_saved) }
+            _state.update { it.copy(pending = null) }
+            ifShown(kid) { it.copy(error = R.string.kids_not_saved) }
         }
 
         companion object {

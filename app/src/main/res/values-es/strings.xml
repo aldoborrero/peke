@@ -756,6 +756,8 @@
     <string name="kids_plugin_gone_summary">El modo infantil sigue funcionando en esta tele con los últimos ajustes que conocía</string>
     <string name="kids_plugin_outdated">El plugin Kids de este servidor es demasiado antiguo</string>
     <string name="kids_plugin_outdated_summary">Actualiza el plugin Jellyfin Kids del servidor a la versión 0.0.7.0 o posterior. Mientras tanto, los niños que ya están en esta tele mantienen los últimos ajustes que conocía.</string>
+    <string name="kids_save_grant_failed">Sin guardar: el servidor no confirmó el permiso. Prueba más tarde.</string>
+    <string name="kids_save_choose_cap">Sin guardar: el servidor exige un límite de episodios. Elige uno primero.</string>
     <string name="kids_save_failed">No se pudo guardar el cambio</string>
     <string name="kids_sitting_over">Hora de descansar</string>
     <string name="kids_sitting_over_subtitle">Descansa un poco, %1$s</string>

@@ -958,6 +958,8 @@
     <string name="kids_admin_not_admin">This user isn\'t an administrator of the server</string>
     <string name="kids_admin_failed">Couldn\'t sign in</string>
     <string name="kids_cant_reach_server">Can\'t reach the server. Try again in a moment.</string>
+    <string name="kids_save_grant_failed">Not saved: the server couldn\'t confirm permission. Try again later.</string>
+    <string name="kids_save_choose_cap">Not saved: this server needs an episode limit. Set one first.</string>
     <string name="kids_save_failed">Couldn\'t save the change</string>
     <string name="kids_changed_elsewhere">These settings changed on another device. Showing the current ones.</string>
     <string name="kids_gate_current_passcode">Enter the current parent code</string>

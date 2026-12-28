@@ -11,17 +11,24 @@ import dev.aldoborrero.peke.kids.data.KidProfileRepository
 import dev.aldoborrero.peke.kids.data.SaveResult
 import dev.aldoborrero.peke.kids.gate.KidsAuth
 import dev.aldoborrero.peke.kids.gate.ParentLockService
+import dev.aldoborrero.peke.kids.server.KidsApi
+import dev.aldoborrero.peke.kids.server.KidsJson
 import dev.aldoborrero.peke.kids.server.KidsPluginService
+import dev.aldoborrero.peke.kids.server.KidsResult
 import dev.aldoborrero.peke.kids.setup.KidSignOut
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,6 +53,7 @@ class KidProfileRepositoryTest {
     private suspend fun TestScope.repository(
         available: Boolean = true,
         reachable: Boolean = true,
+        profileApi: KidsApi? = null,
     ): KidProfileRepository {
         every { serverRepository.current } returns MutableStateFlow<CurrentUser?>(CurrentUser(server, adult))
         val jellyfinServerDao = mockk<JellyfinServerDao>()
@@ -61,7 +69,7 @@ class KidProfileRepositoryTest {
         http.offline = false
         http.on("POST", "/Sessions/Logout", 204)
         return KidProfileRepository(
-            api,
+            profileApi ?: api,
             profileDao,
             jellyfinServerDao,
             plugin,
@@ -283,6 +291,46 @@ class KidProfileRepositoryTest {
             repository.refreshServer(server)
             assertNull(profileDao.get(kid.rowId))
             coVerify { serverRepository.removeUser(kid) }
+        }
+
+    @Test
+    fun `an older GET response arriving after PUT does not replace the saved revision`() =
+        runTest {
+            val api = mockk<KidsApi>()
+            val repository = repository(profileApi = api)
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            coEvery { api.profile(any(), any(), kid.id) } coAnswers {
+                started.complete(Unit)
+                release.await()
+                KidsResult.Ok(KidsJson.parseToJsonElement(profile(3)).jsonObject)
+            }
+            val updated = profile(4).replace("\"SearchAllowed\":false", "\"SearchAllowed\":true")
+            coEvery { api.putProfile(any(), any(), any(), kid.id, any()) } returns
+                KidsResult.Ok(KidsJson.parseToJsonElement(updated).jsonObject)
+            val cached = KidProfile(userId = kid.rowId, revision = 3)
+            profileDao.upsert(cached)
+            val refresh = async { repository.refresh(server, kid) }
+            started.await()
+            assertEquals(SaveResult.SAVED, repository.save(kid, cached.copy(searchAllowed = true)))
+            release.complete(Unit)
+            assertTrue(refresh.await())
+            val saved = requireNotNull(profileDao.get(kid.rowId))
+            assertEquals(4L, saved.revision)
+            assertTrue(saved.searchAllowed)
+        }
+
+    @Test
+    fun `a cached zero after downgrade blocks unrelated changes rather than sending zero or altering autoplay`() =
+        runTest {
+            val repository = repository()
+            for (enabled in listOf(true, false)) {
+                val cached = KidProfile(userId = kid.rowId, revision = 3, autoplayEnabled = enabled, autoplayCap = 0)
+                profileDao.upsert(cached)
+                assertEquals(SaveResult.UNSUPPORTED_AUTOPLAY, repository.save(kid, cached.copy(searchAllowed = true)))
+                assertEquals(cached, profileDao.get(kid.rowId))
+            }
+            assertTrue(http.requests.none { it.method == "PUT" })
         }
 
     @Test

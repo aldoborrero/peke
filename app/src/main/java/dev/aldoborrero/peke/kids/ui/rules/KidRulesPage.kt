@@ -3,6 +3,7 @@ package dev.aldoborrero.peke.kids.ui.rules
 import android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.Icon
@@ -103,12 +106,12 @@ fun KidRulesPage(
     modifier: Modifier = Modifier,
     viewModel: KidRulesViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
+    val state = viewModel.state.collectAsState().value
     val images = LocalImageUrlService.current
     GrownUpSurface(modifier) {
         KidRulesContent(
             state = state,
-            onSave = viewModel::save,
+            onSave = { change -> state.kidId?.let { viewModel.save(it, change) } },
             onSelectKid = viewModel::select,
             avatar = { kid, px ->
                 KidAvatar(
@@ -179,6 +182,8 @@ fun KidRulesContent(
                 Text(
                     text = if (name.isBlank()) stringResource(R.string.kids_rules) else stringResource(R.string.kids_rules_of, name),
                     style = boardText(40, FontWeight.W900),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = colors.text,
                 )
                 Text(
@@ -234,7 +239,11 @@ private fun KidSwitch(
     avatar: RulesAvatar?,
 ) {
     val colors = LocalPekeColors.current
-    Row(horizontalArrangement = Arrangement.spacedBy(20.cpx), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.widthIn(max = 600.cpx).horizontalScroll(rememberScrollState()).padding(8.cpx),
+        horizontalArrangement = Arrangement.spacedBy(20.cpx),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         kids.forEachIndexed { index, kid ->
             val shown = kid.id == shownId
             Row(
@@ -251,6 +260,12 @@ private fun KidSwitch(
                             when {
                                 isEnterKey(it) -> {
                                     if (it.type == KeyEventType.KeyUp) onSelect(kid.id)
+                                    true
+                                }
+
+                                it.key == Key.DirectionLeft || it.key == Key.DirectionRight -> {
+                                    val next = if (it.key == Key.DirectionLeft) index - 1 else index + 1
+                                    if (it.type == KeyEventType.KeyDown) focus.getOrNull(next)?.tryRequestFocus()
                                     true
                                 }
 
@@ -274,6 +289,9 @@ private fun KidSwitch(
                 KidPicture(kid, 40, avatar)
                 Text(
                     text = kid.name.orEmpty(),
+                    modifier = Modifier.widthIn(max = 200.cpx),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = boardText(20, FontWeight.W900),
                     color = if (shown) colors.background else colors.textSecondary,
                 )

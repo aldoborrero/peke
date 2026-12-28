@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isFocused
@@ -160,6 +161,22 @@ class KidRulesPageTest {
         press(listOf(Key.DirectionDown))
         rule.onNodeWithTag(KidRulesTags.DAILY).assertIsFocused()
         focusStops.assertCountEquals(6)
+    }
+
+    @Test
+    fun `long names scroll with D-pad focus and Up returns to the selected kid off screen`() {
+        val kids = List(12) { RulesKid(UUID(0, it.toLong()), "$it ${"Alejandra ".repeat(12)}") }
+        val selected = kids.last()
+        state = state.copy(kidId = selected.id, kidName = selected.name, kids = kids)
+        show()
+        press(listOf(Key.DirectionUp, Key.DirectionRight))
+        rule.onNodeWithTag(KidRulesTags.kid(kids.lastIndex)).assertIsFocused().assertIsDisplayed()
+        press(List(kids.size) { Key.DirectionLeft })
+        rule.onNodeWithTag(KidRulesTags.kid(0)).assertIsFocused().assertIsDisplayed()
+        press(listOf(Key.DirectionDown))
+        rule.onNodeWithTag(KidRulesTags.DAILY).assertIsFocused().assertIsDisplayed()
+        press(listOf(Key.DirectionUp))
+        rule.onNodeWithTag(KidRulesTags.kid(kids.lastIndex)).assertIsFocused().assertIsDisplayed()
     }
 
     @Test
