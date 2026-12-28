@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -64,7 +65,7 @@ class PlayerOverlaySafeAreaTest {
         val controls = ControllerViewState(hideMilliseconds = Long.MAX_VALUE, controlsEnabled = true).apply { showControls() }
         CompositionLocalProvider(
             LocalImageUrlService provides mockk<ImageUrlService>(relaxed = true),
-            LocalClock provides Clock(timeString = mutableStateOf("4:24 PM")),
+            LocalClock provides remember { Clock(timeString = mutableStateOf("4:24 PM")) },
             LocalKidsMode provides
                 if (kids) KidsModeState.Active(profile = mockk(relaxed = true), user = mockk(relaxed = true)) else KidsModeState.Inactive,
         ) {

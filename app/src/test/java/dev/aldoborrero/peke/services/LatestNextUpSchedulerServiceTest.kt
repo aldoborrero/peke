@@ -5,6 +5,8 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.work.BackoffPolicy
+import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import dev.aldoborrero.peke.data.CurrentUser
 import dev.aldoborrero.peke.data.ServerRepository
@@ -13,6 +15,7 @@ import dev.aldoborrero.peke.util.configure
 import dev.aldoborrero.peke.util.reset
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +23,12 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import dev.aldoborrero.peke.test.currentUser as testUser
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,6 +59,21 @@ class LatestNextUpSchedulerServiceTest {
             workManager = mockWorkManager,
         ).also {
             it.dispatcher = testDispatcher
+        }
+
+    @Test
+    fun schedules_four_hour_updates_with_exponential_backoff() =
+        runTest(testDispatcher) {
+            createService()
+            currentUser.value = testUser()
+            advanceUntilIdle()
+
+            val request = slot<PeriodicWorkRequest>()
+            verify { mockWorkManager.enqueueUniquePeriodicWork(LatestNextUpWorker.WORK_NAME, any(), capture(request)) }
+            val spec = request.captured.workSpec
+            assertEquals(4.hours.inWholeMilliseconds, spec.intervalDuration)
+            assertEquals(BackoffPolicy.EXPONENTIAL, spec.backoffPolicy)
+            assertEquals(15.minutes.inWholeMilliseconds, spec.backoffDelayDuration)
         }
 
     @Test

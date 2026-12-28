@@ -29,10 +29,8 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.toJavaDuration
 
 @HiltWorker
 class LatestNextUpWorker
@@ -119,10 +117,12 @@ class LatestNextUpSchedulerService
                     .build()
             val periodicWorkRequestBuilder =
                 PeriodicWorkRequestBuilder<LatestNextUpWorker>(
-                    repeatInterval = 4.hours.toJavaDuration(),
+                    repeatInterval = 4,
+                    repeatIntervalTimeUnit = TimeUnit.HOURS,
                 ).setBackoffCriteria(
                     BackoffPolicy.EXPONENTIAL,
-                    15.minutes.toJavaDuration(),
+                    15,
+                    TimeUnit.MINUTES,
                 ).setConstraints(constraints)
                     .setInputData(
                         workDataOf(

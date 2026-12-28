@@ -76,7 +76,7 @@ fun SetPinFlow(
                                 Toast
                                     .makeText(
                                         context,
-                                        context.getString(R.string.pin_too_short),
+                                        R.string.pin_too_short,
                                         Toast.LENGTH_SHORT,
                                     ).show()
                             }
@@ -98,7 +98,7 @@ fun SetPinFlow(
                                 Toast
                                     .makeText(
                                         context,
-                                        context.getString(R.string.incorrect),
+                                        R.string.incorrect,
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 flowState = PinFlowState.ENTER_PIN

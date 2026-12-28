@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -55,7 +56,7 @@ class KidsStopMessageFocusTest {
         LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
         CompositionLocalProvider(
             LocalKidsMode provides KidsModeState.Active(profile = mockk(relaxed = true), user = mockk(relaxed = true)),
-            LocalClock provides Clock(timeString = mutableStateOf("2:34 PM")),
+            LocalClock provides remember { Clock(timeString = mutableStateOf("2:34 PM")) },
         ) {
             PekeTheme {
                 KidsGrownUpsMessage(
