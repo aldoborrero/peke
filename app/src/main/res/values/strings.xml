@@ -42,7 +42,6 @@
     <string name="enter_server_url">Enter Server IP or URL</string>
     <string name="enter_server_address">Enter server address</string>
     <string name="episodes">Episodes</string>
-    <string name="error_loading_collection">Error loading collection %1$s</string>
     <string name="external_track">External</string>
     <string name="favorites">Favorites</string>
     <string name="file_size">Size</string>
@@ -72,7 +71,6 @@
     <string name="next_up">Next Up</string>
     <string name="no_data">No data</string>
     <string name="no_results">No results</string>
-    <string name="no_servers_found">No servers found</string>
     <string name="no_update_available">No update available</string>
     <string name="none">None</string>
     <string name="only_forced_subtitles">Only Forced Subtitles</string>
@@ -80,7 +78,6 @@
     <string name="path">Path</string>
     <string name="people_title">People</string>
     <string name="play_count">Play Count</string>
-    <string name="play_from_here">Play from here</string>
     <string name="play">Play</string>
     <string name="playback_debug_info">Show playback debug info</string>
     <string name="playback_speed">Playback Speed</string>
@@ -105,9 +102,7 @@
     <string name="searching">Searching…</string>
     <string name="voice_search">Voice search</string>
     <string name="voice_starting">Starting</string>
-    <string name="voice_search_prompt">Speak to search</string>
     <string name="processing">Processing</string>
-    <string name="press_back_to_cancel">Press back to cancel</string>
     <string name="voice_error_audio">Audio recording error</string>
     <string name="voice_error_client">Voice recognition error</string>
     <string name="voice_error_permissions">Microphone permission required</string>
@@ -163,7 +158,6 @@
         <item quantity="one">%1$d year old</item>
         <item quantity="other">%1$d years old</item>
     </plurals>
-    <string name="play_with_transcoding">Play with transcoding</string>
     <string name="media_information">Media Information</string>
     <string name="show_clock">Show Clock</string>
     <string name="aired_episode_order">Aired Episode Order</string>
@@ -273,27 +267,6 @@
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
-    <plurals name="minutes">
-        <item quantity="zero">%s minutes</item>
-        <item quantity="one">%s minute</item>
-        <item quantity="other">%s minutes</item>
-    </plurals>
-
-    <plurals name="movies">
-        <item quantity="zero">Movies</item>
-        <item quantity="one">Movie</item>
-        <item quantity="other">Movies</item>
-    </plurals>
-    <plurals name="tv_shows">
-        <item quantity="zero">TV Shows</item>
-        <item quantity="one">TV Show</item>
-        <item quantity="other">TV Shows</item>
-    </plurals>
-    <plurals name="people">
-        <item quantity="zero">People</item>
-        <item quantity="one">Person</item>
-        <item quantity="other">People</item>
-    </plurals>
 
     <!-- Preferences/Setting specific strings -->
     <string name="pref_key_update_last_check_threshold" translatable="false">preference.update.threshold</string>
@@ -301,7 +274,6 @@
 
     <string name="ac3_supported">Device supports AC3/Dolby Digital</string>
     <string name="advanced_settings">Advanced Settings</string>
-    <string name="advanced_ui">Advanced UI</string>
     <string name="app_theme">Theme</string>
     <string name="auto_check_for_updates">Automatically check for updates</string>
     <string name="check_for_updates">Check for updates</string>
@@ -313,7 +285,6 @@
     <string name="install_update">Install update</string>
     <string name="installed_version">Installed version</string>
     <string name="max_homepage_items">Max items on home page rows</string>
-    <string name="playback_overrides">Playback overrides</string>
     <string name="remember_selected_tab">Remember selected tabs</string>
     <string name="rewatch_next_up">Enable rewatching in next up</string>
     <string name="send_app_logs_summary">Useful for debugging</string>
@@ -522,12 +493,6 @@
     <string name="display_preset_series_thumb">Series Thumb images</string>
     <string name="display_preset_episode_thumbnails">Episode Thumbnail images</string>
 
-    <string name="volume_lowest">Lowest</string>
-    <string name="volume_low">Low</string>
-    <string name="volume_medium">Medium</string>
-    <string name="volume_high">High</string>
-    <string name="volume_full">Full</string>
-
     <string name="theme_peke_tv" translatable="false">PekeTV</string>
     <string name="theme_mandarina" translatable="false">Mandarina</string>
     <string name="theme_caramelo" translatable="false">Caramelo</string>
@@ -702,7 +667,6 @@
     <string name="album">Album</string>
     <string name="music_videos">Music videos</string>
     <string name="show_backdrop">Show backdrop</string>
-    <string name="continue_string">Continue</string>
     <string name="separate_types">Separate types</string>
     <string name="prefer_logos">Prefer showing logos for titles</string>
     <string name="updated_toast">Peke updated to %s</string>
@@ -764,7 +728,6 @@
         <item>@string/dpad_seek_mode_none_summary</item>
     </string-array>
 
-    <string name="blocklisted">Blocklisted</string>
     <string name="subtitle_mode">Subtitle mode</string>
 
     <string name="use_user_profile">Use your profile setting</string>
@@ -1218,6 +1181,5 @@
     <string name="peke_settings_reset_intro">The only way out of kids mode: it signs every kid out and starts setup again.</string>
     <string name="peke_set_up_title">Set up this TV</string>
     <string name="peke_set_up_line">Set up this TV for the kids. Grown-ups watch with another Jellyfin app.</string>
-    <string name="peke_set_up_plugin">Kids plugin %1$s</string>
     <string name="peke_set_up_plugin_ready">Kids plugin ready</string>
 </resources>
