@@ -136,9 +136,20 @@ Local modifications:
 - Added a Peke note: GPLv2 and the Jellyfin branding rules ("Peke for Jellyfin"); the
   templates' MIT badges and npm steps don't apply.
 
-## spec-kit (speckit-* skills and .specify/)
+## adrkit (speckit-adrkit-* skills)
 
-Source: https://github.com/github/spec-kit 1.2.0, MIT. The `speckit-*` skills and the managed
+The three local skills use the four unmodified shell files in `.specify/scripts/adrkit/`
+from [spec-kit-v0.1.5](https://github.com/mbeacom/adrkit/releases/download/spec-kit-v0.1.5/adrkit.zip)
+(commit `690220248e5eafa060bb0ad2a930f144ae9a4bbe`, `packages/adapters/spec-kit/scripts/`).
+The adjacent `LICENSE` and `NOTICE` apply (Apache-2.0). Archive SHA-256 from the
+[community catalog](https://github.com/github/spec-kit/blob/main/extensions/catalog.community.json),
+entry `adrkit`: `c6392238470d50ca75153606aea26905c776c339f7ec9da41395671a035e608f`.
+On update, verify the archive digest and review the scripts and compatibility range before
+copying those files. Do not install the extension manifest or hooks.
+
+## spec-kit (managed speckit-* skills and .specify/)
+
+Source: https://github.com/github/spec-kit 1.2.0, MIT. The core `speckit-*` skills and the managed
 files in `.specify/` are unmodified (they match the SHA-256 values in
 `.specify/integrations/*.manifest.json`).
 
