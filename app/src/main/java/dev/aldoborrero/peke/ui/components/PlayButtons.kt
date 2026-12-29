@@ -2,9 +2,6 @@ package dev.aldoborrero.peke.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.requiredSizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -40,7 +36,6 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
@@ -53,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.aldoborrero.peke.R
@@ -79,16 +73,13 @@ import kotlin.time.Duration.Companion.seconds
  */
 @Composable
 fun ExpandablePlayButtons(
-    title: String,
     resumePosition: Duration,
     watched: Boolean,
     favorite: Boolean,
-    canDelete: Boolean,
     playOnClick: (position: Duration) -> Unit,
     watchOnClick: () -> Unit,
     favoriteOnClick: () -> Unit,
     moreOnClick: () -> Unit,
-    onConfirmDelete: () -> Unit,
     chooseVersionParams: ChooseVersionParams?,
     buttonOnFocusChanged: (FocusState) -> Unit,
     modifier: Modifier = Modifier,
@@ -185,18 +176,6 @@ fun ExpandablePlayButtons(
                 iconColor = if (favorite) Color.Red else Color.Unspecified,
                 modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
             )
-        }
-
-        if (canDelete) {
-            item("delete") {
-                DeleteButton(
-                    title = title,
-                    onConfirmDelete = onConfirmDelete,
-                    modifier =
-                        Modifier
-                            .onFocusChanged(buttonOnFocusChanged),
-                )
-            }
         }
 
         // More button, which opens the item menu
@@ -395,67 +374,11 @@ fun ExpandableFaButton(
  */
 internal fun Modifier.buttonLabel(label: String): Modifier = semantics { contentDescription = label }
 
-@Composable
-fun DeleteButton(
-    onConfirmDelete: () -> Unit,
-    title: String,
-    modifier: Modifier = Modifier,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-) {
-    if (!LocalInterfaceCustomization.current.allows(RestrictedFeature.DELETE)) return
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    val focused by interactionSource.collectIsFocusedAsState()
-    val iconTint by
-        animateColorAsState(
-            targetValue =
-                if (focused) {
-                    Color.Red.copy(alpha = .8f)
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(
-                        alpha = 0.8f,
-                    )
-                },
-            animationSpec =
-                tween(
-                    easing = LinearEasing,
-                ),
-        )
-    ExpandablePlayButton(
-        title = R.string.delete,
-        resume = Duration.ZERO,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = null,
-                tint = if (iconTint.isSpecified) iconTint else LocalContentColor.current,
-                modifier =
-                    Modifier
-                        .padding(start = 2.dp)
-                        .size(24.dp),
-            )
-        },
-        onClick = { showDeleteDialog = true },
-        interactionSource = interactionSource,
-        modifier = modifier,
-    )
-    if (showDeleteDialog) {
-        ConfirmDeleteDialog(
-            itemTitle = title,
-            onCancel = { showDeleteDialog = false },
-            onConfirm = {
-                onConfirmDelete.invoke()
-                showDeleteDialog = false
-            },
-        )
-    }
-}
-
 @PreviewTvSpec
 @Composable
 private fun ExpandablePlayButtonsPreview() {
     PekeTheme {
         ExpandablePlayButtons(
-            title = "Movie",
             resumePosition = 10.seconds,
             watched = false,
             favorite = false,
@@ -464,8 +387,6 @@ private fun ExpandablePlayButtonsPreview() {
             favoriteOnClick = {},
             moreOnClick = {},
             buttonOnFocusChanged = {},
-            canDelete = true,
-            onConfirmDelete = {},
             chooseVersionParams = null,
             modifier = Modifier,
         )
@@ -510,21 +431,12 @@ private fun ViewOptionsPreview() {
                     onClick = {},
                     modifier = Modifier,
                 )
-                DeleteButton(
-                    onConfirmDelete = {},
-                    title = "Movie",
-                )
                 SortByButton(
                     sortOptions = listOf(),
                     current = SortAndDirection(ItemSortBy.DEFAULT, SortOrder.ASCENDING),
                     onSortChange = {},
                 )
             }
-            DeleteButton(
-                onConfirmDelete = {},
-                title = "Movie",
-                interactionSource = source,
-            )
         }
     }
 }

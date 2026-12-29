@@ -4,8 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.CollectionFolderFilter
 import dev.aldoborrero.peke.data.model.GetItemsFilter
-import dev.aldoborrero.peke.services.DeletedItem
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.ui.successQueryResult
 import dev.aldoborrero.peke.ui.successResponse
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
@@ -19,7 +17,6 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -42,7 +39,6 @@ class CollectionFolderViewModelTest {
 
     private val mockApi = mockk<ApiClient>(relaxed = true)
     private val mockServerRepository = mockk<ServerRepository>(relaxed = true)
-    private val mockMediaManagementService = mockk<MediaManagementService>(relaxed = true)
     private val mockUserLibraryApi = mockk<UserLibraryApi>()
 
     private val itemsRequest = slot<GetItemsRequest>()
@@ -65,7 +61,6 @@ class CollectionFolderViewModelTest {
 
         // No current user, so no saved LibraryDisplayInfo is consulted
         every { mockServerRepository.currentUser } returns null
-        every { mockMediaManagementService.deletedItemFlow } returns MutableSharedFlow<DeletedItem>()
 
         mockkObject(GetItemsRequestHandler)
         coEvery { GetItemsRequestHandler.execute(mockApi, capture(itemsRequest)) } returns
@@ -89,7 +84,6 @@ class CollectionFolderViewModelTest {
             backdropService = mockk(relaxed = true),
             navigationManager = mockk(relaxed = true),
             userPreferencesService = mockk(relaxed = true),
-            mediaManagementService = mockMediaManagementService,
             streamChoiceService = mockk(relaxed = true),
             serverReportService = mockk(relaxed = true),
             filterOptionCache = mockk(relaxed = true),

@@ -114,7 +114,7 @@ fun FavoritesPage(
                     val collectionState = state.favorites[type]
                     if (collectionState != null) {
                         val provider = remember(type) { viewModel.createTypedProvider(type) }
-                        val contextMenu = rememberContextMenu(preferences, provider)
+                        val contextMenu = rememberContextMenu(provider)
                         val actions =
                             remember(type) {
                                 GridClickActions(

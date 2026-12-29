@@ -223,7 +223,6 @@ internal fun DestinationPage(
                 BaseItemKind.PLAYLIST -> {
                     LaunchedEffect(Unit) { onClearBackdrop.invoke() }
                     PlaylistDetails(
-                        preferences = preferences,
                         destination = destination,
                         modifier = modifier,
                     )
@@ -295,7 +294,6 @@ internal fun DestinationPage(
         is Destination.MoreHomeRow -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             HomeRowGrid(
-                preferences = preferences,
                 destination = destination,
                 modifier = modifier,
             )
@@ -304,7 +302,6 @@ internal fun DestinationPage(
         is Destination.ItemGrid<*> -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             ItemGrid(
-                preferences,
                 destination,
                 modifier,
             )

@@ -143,7 +143,6 @@ class HomeViewModelLiveRowTest {
                 favoriteWatchManager = mockk(relaxed = true),
                 backdropService = mockk(relaxed = true),
                 userPreferencesService = userPreferencesService,
-                mediaManagementService = mockk(relaxed = true),
                 latestNextUpService = mockk(relaxed = true),
                 datePlayedService = mockk(relaxed = true),
             )

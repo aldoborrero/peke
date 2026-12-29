@@ -70,16 +70,12 @@ import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.GetItemsFilter
 import dev.aldoborrero.peke.data.model.LibraryDisplayInfo
 import dev.aldoborrero.peke.kids.KidsItemTypes
-import dev.aldoborrero.peke.preferences.AppPreferences
-import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.FilterOptionCache
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.PlaylistCreator
 import dev.aldoborrero.peke.services.ServerReportService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.FontAwesome
 import dev.aldoborrero.peke.ui.SlimItemFields
 import dev.aldoborrero.peke.ui.cards.ItemCardImage
@@ -144,7 +140,6 @@ class PlaylistViewModel
         @param:ApplicationContext private val context: Context,
         private val api: ApiClient,
         val navigationManager: NavigationManager,
-        private val mediaManagementService: MediaManagementService,
         private val backdropService: BackdropService,
         private val serverRepository: ServerRepository,
         private val libraryDisplayInfoDao: LibraryDisplayInfoDao,
@@ -163,17 +158,6 @@ class PlaylistViewModel
 
         init {
             init()
-        }
-
-        fun canDelete(
-            item: BaseItem,
-            preferences: AppPreferences,
-        ) = mediaManagementService.canDelete(item, preferences)
-
-        fun deleteItem(item: BaseItem) {
-            deleteItem(context, mediaManagementService, item) {
-                if (item.id == itemId) navigationManager.goBack() else init()
-            }
         }
 
         private fun init() {
@@ -406,7 +390,6 @@ data class PlaylistDetailsState(
 
 @Composable
 fun PlaylistDetails(
-    preferences: UserPreferences,
     destination: Destination.MediaItem,
     modifier: Modifier = Modifier,
     viewModel: PlaylistViewModel =
@@ -446,7 +429,6 @@ fun PlaylistDetails(
                     showPlaylistDialog.makePresent(itemId)
                 },
                 onSendMediaInfo = viewModel::sendMediaReport,
-                onDeleteItem = viewModel::deleteItem,
                 onShowOverview = {},
                 onChooseVersion = { _, _ -> },
                 onChooseTracks = {},
@@ -478,7 +460,6 @@ fun PlaylistDetails(
                     chosenStreams = null,
                     showGoTo = true,
                     showStreamChoices = false,
-                    canDelete = viewModel.canDelete(item, preferences.appPreferences),
                     canRemoveContinueWatching = false,
                     canRemoveNextUp = false,
                     actions = contextActions,

@@ -108,7 +108,6 @@ fun MovieDetails(
                     showPlaylistDialog.makePresent(itemId)
                 },
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-                onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
                     viewModel.savePlayVersion(
                         item,
@@ -170,7 +169,6 @@ fun MovieDetails(
                             chosenStreams = chosenStreams,
                             showGoTo = false,
                             showStreamChoices = true,
-                            canDelete = state.canDelete,
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActions,
@@ -190,7 +188,6 @@ fun MovieDetails(
                             chosenStreams = null,
                             showGoTo = true,
                             showStreamChoices = false,
-                            canDelete = false,
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActions,
@@ -199,8 +196,6 @@ fun MovieDetails(
                 onClickExtra = { index, extra ->
                     viewModel.navigateTo(extra.destination)
                 },
-                canDelete = state.canDelete,
-                onConfirmDelete = { state.movie?.let { viewModel.deleteItem(it) } },
                 onChooseVersion = { contextActions.onChooseVersion.invoke(movie, it) },
                 modifier = modifier,
             )
@@ -262,8 +257,6 @@ fun MovieDetailsContent(
     onClickItem: (Int, BaseItem) -> Unit,
     onLongClickSimilar: (Int, BaseItem) -> Unit,
     onClickExtra: (Int, ExtrasItem) -> Unit,
-    canDelete: Boolean,
-    onConfirmDelete: () -> Unit,
     onChooseVersion: (MediaSourceInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -345,7 +338,6 @@ fun MovieDetailsContent(
                                     .padding(top = HeaderUtils.topPadding, bottom = 16.dp),
                         )
                         ExpandablePlayButtons(
-                            title = movie.title ?: "",
                             resumePosition = resumePosition,
                             watched = dto.userData?.played ?: false,
                             favorite = dto.userData?.isFavorite ?: false,
@@ -364,8 +356,6 @@ fun MovieDetailsContent(
                                     }
                                 }
                             },
-                            canDelete = canDelete,
-                            onConfirmDelete = onConfirmDelete,
                             chooseVersionParams =
                                 remember(state.chosenStreams, movie, onChooseVersion) {
                                     ChooseVersionParams(

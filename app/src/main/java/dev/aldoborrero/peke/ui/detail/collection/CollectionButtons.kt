@@ -22,7 +22,6 @@ import dev.aldoborrero.peke.data.filter.DefaultFilterOptions
 import dev.aldoborrero.peke.data.filter.FilterValueOption
 import dev.aldoborrero.peke.data.filter.ItemFilterBy
 import dev.aldoborrero.peke.data.model.GetItemsFilter
-import dev.aldoborrero.peke.ui.components.DeleteButton
 import dev.aldoborrero.peke.ui.components.ExpandableFaButton
 import dev.aldoborrero.peke.ui.components.ExpandablePlayButton
 import dev.aldoborrero.peke.ui.components.FilterByButton
@@ -42,8 +41,6 @@ fun CollectionButtons(
     getPossibleFilterValues: suspend (ItemFilterBy<*>) -> List<FilterValueOption>,
     onClickViewOptions: () -> Unit,
     favoriteOnClick: () -> Unit,
-    onConfirmDelete: () -> Unit,
-    canDelete: Boolean,
     moreOnClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -90,15 +87,6 @@ fun CollectionButtons(
                     iconColor = if (favorite) Color.Red else Color.Unspecified,
                     modifier = Modifier,
                 )
-            }
-            if (canDelete) {
-                item("delete") {
-                    DeleteButton(
-                        title = state.collection?.title ?: "",
-                        onConfirmDelete = onConfirmDelete,
-                        modifier = Modifier,
-                    )
-                }
             }
 
             item {

@@ -1,6 +1,5 @@
 package dev.aldoborrero.peke.ui.components
 
-import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -19,28 +18,20 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.kids.LocalKidsMode
 import dev.aldoborrero.peke.kids.isActive
 import dev.aldoborrero.peke.kids.kidsPlayKeyDestination
-import dev.aldoborrero.peke.preferences.AppPreferences
-import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.FavoriteWatchManager
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.cards.GridCard
 import dev.aldoborrero.peke.ui.data.AddPlaylistViewModel
 import dev.aldoborrero.peke.ui.detail.CardGrid
-import dev.aldoborrero.peke.ui.equalsNotNull
-import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.nav.Destination
 import dev.aldoborrero.peke.ui.rememberInt
-import dev.aldoborrero.peke.ui.showToast
 import dev.aldoborrero.peke.ui.tryRequestFocus
 import dev.aldoborrero.peke.util.ApiRequestPager
 import dev.aldoborrero.peke.util.DataLoadingState
@@ -60,11 +51,9 @@ import java.util.UUID
 class ItemGridViewModel
     @AssistedInject
     constructor(
-        @param:ApplicationContext private val context: Context,
         private val api: ApiClient,
         private val navigationManager: NavigationManager,
         private val favoriteWatchManager: FavoriteWatchManager,
-        private val mediaManagementService: MediaManagementService,
         val serverRepository: ServerRepository,
         val serverReportService: ServerReportService,
         @Assisted private val destination: Destination.ItemGrid<*>,
@@ -109,45 +98,6 @@ class ItemGridViewModel
             navigationManager.navigateTo(destination)
         }
 
-        override fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-        override fun deleteItem(
-            index: Int,
-            item: BaseItem,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    refreshAfterDelete(index, item)
-                }
-            }
-        }
-
-        private suspend fun refreshAfterDelete(
-            position: Int,
-            deletedItem: BaseItem,
-        ) {
-            try {
-                val pager =
-                    ((state.value.items as? DataLoadingState.Success)?.data as? ApiRequestPager<*>)
-                position.let {
-                    Timber.v("Item deleted: position=%s", it)
-                    val item = pager?.get(it)
-                    // Exact item deleted (eg a movie) or deleted item was within the series
-                    if (item?.id == deletedItem.id ||
-                        equalsNotNull(item?.data?.id, deletedItem.data.seriesId)
-                    ) {
-                        pager?.refreshPagesAfter(position)
-                    }
-                }
-            } catch (ex: Exception) {
-                Timber.e(ex, "Error refreshing after deleted item %s", deletedItem.id)
-                showToast(context, "Error refreshing after item deleted")
-            }
-        }
-
         override fun setWatched(
             position: Int,
             itemId: UUID,
@@ -188,7 +138,6 @@ data class ItemGridState(
  */
 @Composable
 fun ItemGrid(
-    preferences: UserPreferences,
     destination: Destination.ItemGrid<*>,
     modifier: Modifier = Modifier,
     playlistViewModel: AddPlaylistViewModel = hiltViewModel(),
@@ -198,7 +147,7 @@ fun ItemGrid(
         ),
 ) {
     val kidsMode = LocalKidsMode.current.isActive
-    val contextMenu = rememberContextMenu(preferences, viewModel)
+    val contextMenu = rememberContextMenu(viewModel)
 
     val state by viewModel.state.collectAsState()
     when (val st = state.items) {

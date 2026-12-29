@@ -1,6 +1,5 @@
 package dev.aldoborrero.peke.ui.components
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,7 +16,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
@@ -25,17 +23,14 @@ import dev.aldoborrero.peke.data.model.HomeRowViewOptions
 import dev.aldoborrero.peke.kids.LocalKidsMode
 import dev.aldoborrero.peke.kids.isActive
 import dev.aldoborrero.peke.kids.kidsPlayKeyDestination
-import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.SuggestionService
 import dev.aldoborrero.peke.services.SuggestionsResource
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.OneTimeLaunchedEffect
 import dev.aldoborrero.peke.ui.data.AddPlaylistViewModel
 import dev.aldoborrero.peke.ui.data.ItemDetailsDialog
@@ -71,14 +66,12 @@ import java.util.UUID
 class RecommendedViewModel
     @AssistedInject
     constructor(
-        @param:ApplicationContext private val context: Context,
         private val api: ApiClient,
         val serverRepository: ServerRepository,
         val navigationManager: NavigationManager,
         private val userPreferencesService: UserPreferencesService,
         private val favoriteWatchManager: FavoriteWatchManager,
         private val backdropService: BackdropService,
-        private val mediaManagementService: MediaManagementService,
         private val suggestionService: SuggestionService,
         val serverReportService: ServerReportService,
         @Assisted private val parentId: UUID,
@@ -271,25 +264,6 @@ class RecommendedViewModel
             }
         }
 
-        fun deleteItem(
-            position: RowColumn,
-            item: BaseItem,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    val row = state.value.rows.getOrNull(position.row)
-                    if (row is HomeRowLoadingState.Success) {
-                        (row.items as? ApiRequestPager<*>)?.refreshPagesAfter(position.column)
-                    }
-                }
-            }
-        }
-
-        fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
         fun onClickViewMore(
             position: RowColumn,
             row: HomeRowLoadingState.Success,
@@ -387,7 +361,6 @@ fun RecommendedContent(
                             showPlaylistDialog.makePresent(itemId)
                         },
                         onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-                        onDeleteItem = { viewModel.deleteItem(position, it) },
                         onShowOverview = { overviewDialog = ItemDetailsDialogInfo(it) },
                         onChooseVersion = { _, _ ->
                             // Not supported on this page
@@ -415,7 +388,6 @@ fun RecommendedContent(
                             chosenStreams = null,
                             showGoTo = true,
                             showStreamChoices = false,
-                            canDelete = viewModel.canDelete(item, preferences.appPreferences),
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActions,

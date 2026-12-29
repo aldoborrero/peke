@@ -1,6 +1,5 @@
 package dev.aldoborrero.peke.ui.detail
 
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.ui.detail.movie.MovieViewModel
 import dev.aldoborrero.peke.ui.detail.series.SeriesPageType
 import dev.aldoborrero.peke.ui.detail.series.SeriesViewModel
@@ -15,7 +14,6 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -47,7 +45,6 @@ class VideoDetailsTest {
     private val items = mockk<ItemsApi>()
     private val library = mockk<LibraryApi>()
     private val userLibrary = mockk<UserLibraryApi>()
-    private val media = mockk<MediaManagementService>(relaxed = true)
     private val id = UUID.randomUUID()
     private val director = BaseItemPerson(id = UUID.randomUUID(), name = "Director", type = PersonKind.DIRECTOR)
     private val similar = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE)
@@ -58,7 +55,6 @@ class VideoDetailsTest {
         every { api.itemsApi } returns items
         every { api.libraryApi } returns library
         every { api.userLibraryApi } returns userLibrary
-        every { media.deletedItemFlow } returns MutableSharedFlow()
         coEvery { library.getSimilarItems(any<GetSimilarItemsRequest>()) } returns successQueryResult(listOf(similar))
     }
 
@@ -90,7 +86,6 @@ class VideoDetailsTest {
                     extrasService = mockk(relaxed = true),
                     userPreferencesService = mockk(relaxed = true),
                     backdropService = mockk(relaxed = true),
-                    mediaManagementService = media,
                     itemId = id,
                 )
             advanceUntilIdle()
@@ -125,7 +120,6 @@ class VideoDetailsTest {
                     serverReportService = mockk(),
                     userPreferencesService = mockk(),
                     backdropService = mockk(relaxed = true),
-                    mediaManagementService = media,
                     itemHandOver = mockk(),
                     seriesId = id,
                     seasonEpisodeIds = null,

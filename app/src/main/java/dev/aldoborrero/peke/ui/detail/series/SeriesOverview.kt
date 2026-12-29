@@ -119,7 +119,6 @@ fun SeriesOverview(
                     showPlaylistDialog = itemId
                 },
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-                onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
                     viewModel.savePlayVersion(
                         item,
@@ -240,7 +239,6 @@ fun SeriesOverview(
                                 chosenStreams = viewModel.state.value.chosenStreams,
                                 showGoTo = false,
                                 showStreamChoices = true,
-                                canDelete = viewModel.canDelete(full, preferences.appPreferences),
                                 canRemoveContinueWatching = false,
                                 canRemoveNextUp = false,
                                 actions = contextActions,
@@ -280,7 +278,6 @@ fun SeriesOverview(
                                     chosenStreams = viewModel.state.value.chosenStreams,
                                     showGoTo = false,
                                     showStreamChoices = true,
-                                    canDelete = viewModel.canDelete(full, preferences.appPreferences),
                                     canRemoveContinueWatching = false,
                                     canRemoveNextUp = false,
                                     actions = contextActions,
@@ -298,8 +295,6 @@ fun SeriesOverview(
                     rowFocused = EXTRAS_ROW
                     viewModel.navigateTo(extra.destination)
                 },
-                canDelete = { viewModel.canDelete(it, preferences.appPreferences) },
-                onConfirmDelete = viewModel::deleteItem,
                 onChooseVersion = contextActions.onChooseVersion,
                 modifier = modifier,
             )

@@ -90,8 +90,6 @@ fun SeriesOverviewContent(
     favoriteOnClick: () -> Unit,
     moreOnClick: () -> Unit,
     overviewOnClick: () -> Unit,
-    canDelete: (BaseItem) -> Boolean,
-    onConfirmDelete: (BaseItem) -> Unit,
     onClickExtra: (Int, ExtrasItem) -> Unit,
     onChooseVersion: (BaseItem, MediaSourceInfo) -> Unit,
     modifier: Modifier = Modifier,
@@ -346,8 +344,6 @@ fun SeriesOverviewContent(
                                 }
                             }
                         },
-                        canDelete = canDelete.invoke(ep),
-                        onConfirmDelete = { onConfirmDelete.invoke(ep) },
                         onChooseVersion = { onChooseVersion.invoke(ep, it) },
                         modifier =
                             Modifier

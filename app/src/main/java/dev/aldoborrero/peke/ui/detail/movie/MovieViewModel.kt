@@ -18,12 +18,10 @@ import dev.aldoborrero.peke.data.model.ItemPlayback
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.ExtrasService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.ItemRowFields
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
@@ -33,7 +31,6 @@ import dev.aldoborrero.peke.util.DataLoadingState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -58,7 +55,6 @@ class MovieViewModel
         private val extrasService: ExtrasService,
         private val userPreferencesService: UserPreferencesService,
         private val backdropService: BackdropService,
-        private val mediaManagementService: MediaManagementService,
         @Assisted val itemId: UUID,
     ) : ViewModel() {
         @AssistedFactory
@@ -71,13 +67,6 @@ class MovieViewModel
 
         init {
             init()
-            viewModelScope.launchDefault {
-                mediaManagementService.collectCanDelete(state.map { it.movie }) { canDelete ->
-                    _state.update {
-                        it.copy(canDelete = canDelete)
-                    }
-                }
-            }
         }
 
         private suspend fun getMovie(): BaseItem {
@@ -225,12 +214,6 @@ class MovieViewModel
                 }
             }
         }
-
-        fun deleteItem(item: BaseItem) {
-            deleteItem(context, mediaManagementService, item) {
-                navigationManager.goBack()
-            }
-        }
     }
 
 data class MovieState(
@@ -239,7 +222,6 @@ data class MovieState(
     val extras: List<ExtrasItem> = emptyList(),
     val similar: List<BaseItem> = emptyList(),
     val chosenStreams: ChosenStreams? = null,
-    val canDelete: Boolean = false,
 ) {
     val movie: BaseItem? = (loading as? DataLoadingState.Success<BaseItem>)?.data
 }

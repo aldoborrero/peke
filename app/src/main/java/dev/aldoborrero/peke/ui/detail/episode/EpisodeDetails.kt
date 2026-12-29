@@ -75,7 +75,6 @@ fun EpisodeDetails(
     var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
     var showPlaylistDialog by remember { mutableStateOf<Optional<UUID>>(Optional.absent()) }
     val playlistState by playlistViewModel.playlistState.collectAsState()
-    val canDelete by viewModel.canDelete.collectAsState()
 
     val userDto by viewModel.serverRepository.currentUserDtoFlow.collectAsState(null)
     val preferredSubtitleLanguage = userDto?.configuration?.subtitleLanguagePreference
@@ -91,7 +90,6 @@ fun EpisodeDetails(
                     showPlaylistDialog.makePresent(itemId)
                 },
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-                onDeleteItem = viewModel::deleteItem,
                 onShowOverview = { overviewDialog = ItemDetailsDialogInfo(it) },
                 onChooseVersion = { item, source ->
                     viewModel.savePlayVersion(
@@ -148,7 +146,6 @@ fun EpisodeDetails(
                             chosenStreams = state.chosenStreams,
                             showGoTo = false,
                             showStreamChoices = true,
-                            canDelete = canDelete,
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActions,
@@ -160,8 +157,6 @@ fun EpisodeDetails(
                 favoriteOnClick = {
                     viewModel.setFavorite(ep.id, !ep.favorite)
                 },
-                canDelete = canDelete,
-                onConfirmDelete = { viewModel.deleteItem(ep) },
                 onChooseVersion = { contextActions.onChooseVersion.invoke(ep, it) },
                 modifier = modifier,
             )
@@ -217,8 +212,6 @@ fun EpisodeDetailsContent(
     watchOnClick: () -> Unit,
     favoriteOnClick: () -> Unit,
     moreOnClick: () -> Unit,
-    canDelete: Boolean,
-    onConfirmDelete: () -> Unit,
     onChooseVersion: (MediaSourceInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,7 +250,6 @@ fun EpisodeDetailsContent(
                                 .padding(top = HeaderUtils.topPadding, bottom = 16.dp),
                     )
                     ExpandablePlayButtons(
-                        title = ep.title ?: "",
                         resumePosition = resumePosition,
                         watched = dto.userData?.played ?: false,
                         favorite = dto.userData?.isFavorite ?: false,
@@ -276,8 +268,6 @@ fun EpisodeDetailsContent(
                                 }
                             }
                         },
-                        canDelete = canDelete,
-                        onConfirmDelete = onConfirmDelete,
                         chooseVersionParams =
                             remember(chosenStreams, ep, onChooseVersion) {
                                 ChooseVersionParams(
