@@ -53,6 +53,29 @@ asking the server to transcode.
 The `com.github.damontecres.wholphin.mpv` package is the API of that external library. Its native code binds those
 class names, so the package keeps Wholphin's name while the rest of the app lives under `dev.aldoborrero.peke`.
 
+## Architecture decisions
+
+[Decision index](docs/adr/README.md) · [Adapter source and licence](.claude/skills/THIRD_PARTY.md)
+
+This is a manual integration: adrkit 0.1.5 targets Spec Kit `>=0.13.0,<1.2.0` and Peke
+uses 1.2.0. No extension installer, `specify` binary or hooks are involved. From the repo
+root in `nix develop` (`adr` 0.20.1), use the optional Claude skills or run their scripts:
+
+```sh
+# /speckit-adrkit-context before /speckit-plan; no paths means the review queue
+sh .specify/scripts/adrkit/context.sh app/build.gradle.kts
+# /speckit-adrkit-check after planning, before /speckit-tasks
+sh .specify/scripts/adrkit/check.sh app/build.gradle.kts
+# /speckit-adrkit-draft only on request: writes one draft, not its reasoning
+sh .specify/scripts/adrkit/draft.sh 'Title of a decision already made in the plan'
+```
+
+Check and draft need an active Spec Kit feature with `plan.md`; set `ADRKIT_FEATURE_DIR`
+to its directory for an explicit override. Pass actual target paths: check defaults to the
+plan file alone and skips deterministic evaluation without `ADRKIT_SNAPSHOT`. Review the
+results against the plan yourself. Drafts are not approvals. Run `adr lint` after editing.
+For a smoke test with a disposable draft run `nix develop -c python3 specs/038-adrkit/smoke.py`.
+
 ## Code organization
 
 Everything is under `dev.aldoborrero.peke`:

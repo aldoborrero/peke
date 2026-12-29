@@ -58,9 +58,10 @@ app/release/
 app/debug/
 .vscode
 .kotlin
-# Upstream keeps its gh-pages site under docs/; ignore it here but track the README assets
+# Upstream keeps its gh-pages site under docs/; track only README assets and architecture decisions
 /docs/*
 !/docs/assets/
+!/docs/adr/
 
 # mpv
 app/src/main/obj/

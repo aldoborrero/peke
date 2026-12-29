@@ -28,6 +28,52 @@ let
     installPhase = "install -Dm755 $src $out/bin/trace_processor_shell";
   };
 
+  # adrkit publishes compiled JS. Unpack only its runtime closure, without install scripts.
+  adrkit =
+    let
+      version = "0.20.1";
+      unpack =
+        name: v: hash:
+        let
+          archive = pkgs.fetchurl {
+            url = "https://registry.npmjs.org/${name}/-/${builtins.baseNameOf name}-${v}.tgz";
+            inherit hash;
+          };
+        in
+        ''
+          mkdir -p "$out/lib/node_modules/${name}"
+          tar -xzf ${archive} --strip-components=1 -C "$out/lib/node_modules/${name}"
+        '';
+    in
+    pkgs.runCommand "adrkit-cli-${version}" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+      ${unpack "@adrkit/cli" version
+        "sha512-fFajloPzrq0726MbqhQX7tmDITNJhhDmQS8WlLRWBnKH2bdsWJn0Am3a8ntGqoXsRU2zMY2GkIqxO3kxRumLEg=="
+      }
+      ${unpack "@adrkit/core" version
+        "sha512-A1PXNT6LwAKhDrOpg5cY0KN+0cCzKZUx0ftam4am+ZlnGjCj6yWl4Z0xsb3l74KzSaXqbCkr/N2LriUvl83yjQ=="
+      }
+      ${unpack "@adrkit/evaluator" version
+        "sha512-e/F/pZX3Wrlz4sQZsY1vwtRfHTSzlwzOkhgE1GunrEcWXnweQ1lBzdI3v9aw7zD1TTStnS7o2iwXAVR29wNLrg=="
+      }
+      ${unpack "jsonpath-rfc9535" "1.3.0"
+        "sha512-3jFHya7oZ45aDxIIdx+/zQARahHXxFSMWBkcBUldfXpLS9VCXDJyTKt35kQfEXLqh0K3Ixw/9xFnvcDStaxh7Q=="
+      }
+      ${unpack "picomatch" "4.0.4"
+        "sha512-QP88BAKvMam/3NxH6vj2o21R6MjxZUAd6nlwAS/pnGvN9IVLocLHxGYIzFhg6fUQ+5th6P4dv4eW9jX3DSIj7A=="
+      }
+      ${unpack "semver" "7.8.6"
+        "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="
+      }
+      ${unpack "yaml" "2.9.1"
+        "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="
+      }
+      ${unpack "zod" "4.6.6"
+        "sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA=="
+      }
+      makeWrapper ${pkgs.nodejs_24}/bin/node "$out/bin/adr" \
+        --add-flags "$out/lib/node_modules/@adrkit/cli/dist/index.js"
+    '';
+
   jadxHeadlessMcp = pkgs.fetchurl {
     url = "https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.7.1/jadx-headless-mcp-0.7.1-all.jar";
     sha256 = "6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75";
@@ -53,6 +99,7 @@ perSystem.devshell.mkShell {
       p.fonttools
     ]))
     librsvg # rsvg-convert: renders the social preview and checks SVGs (design/tools)
+    adrkit # optional architecture decision lookup for Spec Kit
     jq # spec-kit scripts parse JSON safely with it
     bundletool # inspect and size app bundles and APK splits
     scrcpy # mirror and control a TV or device over adb
