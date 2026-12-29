@@ -43,14 +43,14 @@ class SuggestionsSchedulerService
 
         init {
             activity.lifecycleScope.launch(dispatcher + ExceptionHandler()) {
+                // Initial null is not logout. Keep the existing periodic schedule across starts.
+                var hadUser = false
                 serverRepository.current.collect { user ->
-                    Timber.v("New user %s", user?.user?.id)
-                    if (user == null) {
-                        workManager.cancelUniqueWork(SuggestionsWorker.WORK_NAME)
+                    if (user == null || user.server.id != user.user.serverId || user.user.accessToken.isNullOrBlank()) {
+                        if (hadUser) workManager.cancelUniqueWork(SuggestionsWorker.WORK_NAME)
                     } else {
-                        activity.lifecycleScope.launch(dispatcher + ExceptionHandler()) {
-                            scheduleWork(user.user.id, user.server.id)
-                        }
+                        hadUser = true
+                        scheduleWork(user.user.id, user.server.id)
                     }
                 }
             }
@@ -70,17 +70,10 @@ class SuggestionsSchedulerService
                 workInfos.firstOrNull {
                     !it.state.isFinished
                 }
-            val scheduledUserId =
-                activeWork
-                    ?.tags
-                    ?.firstOrNull { it.startsWith("user:") }
-                    ?.removePrefix("user:")
-
-            val isAlreadyScheduledForUser = scheduledUserId == userId.toString()
-            if (isAlreadyScheduledForUser) {
-                Timber.d("SuggestionsWorker already scheduled for user %s", userId)
-                return
-            }
+            val current = serverRepository.current.value
+            if (current?.user?.id != userId || current.server.id != serverId) return
+            // A legacy user-only tag cannot establish which server owns the request.
+            if (activeWork != null && "user:$userId" in activeWork.tags && "server:$serverId" in activeWork.tags) return
 
             val constraints =
                 Constraints
@@ -107,6 +100,7 @@ class SuggestionsSchedulerService
                         TimeUnit.MINUTES,
                     ).setInputData(inputData)
                     .addTag("user:$userId")
+                    .addTag("server:$serverId")
 
             val initialDelaySeconds = initialDelaySecondsProvider().coerceIn(60L, 180L)
             periodicWorkRequestBuilder.setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)

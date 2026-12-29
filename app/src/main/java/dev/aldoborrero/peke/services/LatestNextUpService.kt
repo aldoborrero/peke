@@ -223,23 +223,31 @@ class LatestNextUpService
         /**
          * Check if user has watched a series since removing it
          */
-        suspend fun updateRemovedFromNextUp(userId: UUID) {
-            val removed = getRemovedFromNextUp(userId)
+        suspend fun updateRemovedFromNextUp(session: WorkerSession) {
+            val userId = session.userId
+            val removed =
+                displayPreferencesService
+                    .getDisplayPreferences(userId, session = session)
+                    .customPrefs[REMOVED_KEY]
+                    ?.let { Json.decodeFromString<RemovedSeriesIds>(it).value }
+                    .orEmpty()
             val newRemoved = removed.toMutableMap()
             var changed = false
             removed.forEach { (seriesId, timestamp) ->
                 val item =
-                    api.itemsApi
-                        .getItems(
-                            userId = userId,
-                            parentId = seriesId,
-                            recursive = true,
-                            includeItemTypes = listOf(BaseItemKind.EPISODE),
-                            sortBy = listOf(ItemSortBy.DATE_PLAYED),
-                            sortOrder = listOf(SortOrder.DESCENDING),
-                            limit = 1,
-                        ).content.items
-                        .firstOrNull()
+                    session.request { client ->
+                        client.itemsApi
+                            .getItems(
+                                userId = userId,
+                                parentId = seriesId,
+                                recursive = true,
+                                includeItemTypes = listOf(BaseItemKind.EPISODE),
+                                sortBy = listOf(ItemSortBy.DATE_PLAYED),
+                                sortOrder = listOf(SortOrder.DESCENDING),
+                                limit = 1,
+                            ).content.items
+                            .firstOrNull()
+                    }
                 if (item != null) {
                     val lastPlayed = item.userData?.lastPlayedDate
                     if (lastPlayed != null && lastPlayed > timestamp) {
@@ -255,7 +263,7 @@ class LatestNextUpService
                 }
             }
             if (changed) {
-                displayPreferencesService.updateDisplayPreferences(userId) {
+                displayPreferencesService.updateDisplayPreferences(userId, session = session) {
                     put(
                         REMOVED_KEY,
                         Json.encodeToString(RemovedSeriesIds(newRemoved)),

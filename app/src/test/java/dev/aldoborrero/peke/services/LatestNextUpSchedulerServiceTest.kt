@@ -10,6 +10,8 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import dev.aldoborrero.peke.data.CurrentUser
 import dev.aldoborrero.peke.data.ServerRepository
+import dev.aldoborrero.peke.test.server
+import dev.aldoborrero.peke.test.user
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.configure
 import dev.aldoborrero.peke.util.reset
@@ -29,7 +31,6 @@ import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
-import dev.aldoborrero.peke.test.currentUser as testUser
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LatestNextUpSchedulerServiceTest {
@@ -51,6 +52,8 @@ class LatestNextUpSchedulerServiceTest {
 
     @After
     fun tearDown() = PekeDispatchers.reset()
+
+    private fun testUser() = server().let { CurrentUser(it, user(it.id)) }
 
     private fun createService() =
         LatestNextUpSchedulerService(
@@ -88,6 +91,32 @@ class LatestNextUpSchedulerServiceTest {
 
             verify { mockWorkManager.cancelUniqueWork(LatestNextUpWorker.WORK_NAME) }
             verify(exactly = 0) { mockWorkManager.cancelUniqueWork(SuggestionsWorker.WORK_NAME) }
+        }
+
+    @Test
+    fun switchThenLogoutSubmitsBothOwnersInOrderBeforeCancel() =
+        runTest(testDispatcher) {
+            val a = testUser()
+            val b = testUser()
+            createService()
+            currentUser.value = a
+            advanceUntilIdle()
+            currentUser.value = b
+            advanceUntilIdle()
+            currentUser.value = null
+            advanceUntilIdle()
+            val requests = mutableListOf<PeriodicWorkRequest>()
+            io.mockk.verifySequence {
+                mockWorkManager.enqueueUniquePeriodicWork(LatestNextUpWorker.WORK_NAME, any(), capture(requests))
+                mockWorkManager.enqueueUniquePeriodicWork(LatestNextUpWorker.WORK_NAME, any(), capture(requests))
+                mockWorkManager.cancelUniqueWork(LatestNextUpWorker.WORK_NAME)
+            }
+            assertEquals(
+                listOf(a, b).map { it.server.id.toString() to it.user.id.toString() },
+                requests.map {
+                    it.workSpec.input.getString("serverId") to it.workSpec.input.getString("userId")
+                },
+            )
         }
 
     @Test

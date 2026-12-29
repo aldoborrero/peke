@@ -41,6 +41,8 @@ class SuggestionServiceTest {
 
     private val testDispatcher = StandardTestDispatcher()
 
+    private val serverId = UUID.randomUUID()
+    private val sessions = mockk<WorkerSessions>()
     private val mockApi = mockk<ApiClient>(relaxed = true)
     private val mockServerRepository = mockk<ServerRepository>()
     private val mockCache = mockk<SuggestionsCache>()
@@ -49,6 +51,9 @@ class SuggestionServiceTest {
     @Before
     fun setUp() {
         PekeDispatchers.configure(testDispatcher)
+        coEvery { sessions.open(serverId, any(), false) } answers {
+            WorkerSession(serverId, secondArg(), mockApi) { true }
+        }
     }
 
     @After
@@ -59,7 +64,7 @@ class SuggestionServiceTest {
 
     private fun createService() =
         SuggestionService(
-            api = mockApi,
+            sessions = sessions,
             serverRepository = mockServerRepository,
             cache = mockCache,
             workManager = mockWorkManager,
@@ -79,7 +84,7 @@ class SuggestionServiceTest {
         JellyfinUser(
             id = id,
             name = "TestUser",
-            serverId = UUID.randomUUID(),
+            serverId = serverId,
             accessToken = "token",
         )
 
@@ -114,10 +119,10 @@ class SuggestionServiceTest {
                 val userId = UUID.randomUUID()
                 val parentId = UUID.randomUUID()
                 val currentUser = MutableStateFlow<JellyfinUser?>(mockUser(userId))
-                val workName = SuggestionsWorker.getOnDemandWorkName(userId, parentId, BaseItemKind.MOVIE)
+                val workName = SuggestionsWorker.getOnDemandWorkName(serverId, userId, parentId, BaseItemKind.MOVIE)
 
                 every { mockServerRepository.currentUserFlow } returns currentUser
-                coEvery { mockCache.get(userId, parentId, BaseItemKind.MOVIE) } returns null
+                coEvery { mockCache.get(serverId, userId, parentId, BaseItemKind.MOVIE) } returns null
                 mockEnqueueOnDemandWork()
                 every { mockWorkManager.getWorkInfosForUniqueWorkFlow(workName) } returns
                     flowOf(listOf(mockWorkInfo(state)))
@@ -143,10 +148,10 @@ class SuggestionServiceTest {
                 val userId = UUID.randomUUID()
                 val parentId = UUID.randomUUID()
                 val currentUser = MutableStateFlow<JellyfinUser?>(mockUser(userId))
-                val workName = SuggestionsWorker.getOnDemandWorkName(userId, parentId, BaseItemKind.MOVIE)
+                val workName = SuggestionsWorker.getOnDemandWorkName(serverId, userId, parentId, BaseItemKind.MOVIE)
 
                 every { mockServerRepository.currentUserFlow } returns currentUser
-                coEvery { mockCache.get(userId, parentId, BaseItemKind.MOVIE) } returns null
+                coEvery { mockCache.get(serverId, userId, parentId, BaseItemKind.MOVIE) } returns null
                 mockEnqueueOnDemandWork()
                 every { mockWorkManager.getWorkInfosForUniqueWorkFlow(workName) } returns
                     flowOf(listOf(mockWorkInfo(state)))
@@ -164,10 +169,10 @@ class SuggestionServiceTest {
             val userId = UUID.randomUUID()
             val parentId = UUID.randomUUID()
             val currentUser = MutableStateFlow<JellyfinUser?>(mockUser(userId))
-            val workName = SuggestionsWorker.getOnDemandWorkName(userId, parentId, BaseItemKind.MOVIE)
+            val workName = SuggestionsWorker.getOnDemandWorkName(serverId, userId, parentId, BaseItemKind.MOVIE)
 
             every { mockServerRepository.currentUserFlow } returns currentUser
-            coEvery { mockCache.get(userId, parentId, BaseItemKind.MOVIE) } returns null
+            coEvery { mockCache.get(serverId, userId, parentId, BaseItemKind.MOVIE) } returns null
             mockEnqueueOnDemandWork()
             every { mockWorkManager.getWorkInfosForUniqueWorkFlow(workName) } returns flowOf(emptyList())
 
@@ -190,11 +195,11 @@ class SuggestionServiceTest {
             val userId = UUID.randomUUID()
             val parentId = UUID.randomUUID()
             val currentUser = MutableStateFlow<JellyfinUser?>(mockUser(userId))
-            val workName = SuggestionsWorker.getOnDemandWorkName(userId, parentId, BaseItemKind.MOVIE)
+            val workName = SuggestionsWorker.getOnDemandWorkName(serverId, userId, parentId, BaseItemKind.MOVIE)
             val cachedId = UUID.randomUUID()
 
             every { mockServerRepository.currentUserFlow } returns currentUser
-            coEvery { mockCache.get(userId, parentId, BaseItemKind.MOVIE) } returnsMany
+            coEvery { mockCache.get(serverId, userId, parentId, BaseItemKind.MOVIE) } returnsMany
                 listOf(null, CachedSuggestions(listOf(cachedId)))
             mockEnqueueOnDemandWork()
             every { mockWorkManager.getWorkInfosForUniqueWorkFlow(workName) } returns
@@ -223,7 +228,7 @@ class SuggestionServiceTest {
             val currentUser = MutableStateFlow<JellyfinUser?>(mockUser(userId))
 
             every { mockServerRepository.currentUserFlow } returns currentUser
-            coEvery { mockCache.get(userId, parentId, BaseItemKind.MOVIE) } returns CachedSuggestions(emptyList())
+            coEvery { mockCache.get(serverId, userId, parentId, BaseItemKind.MOVIE) } returns CachedSuggestions(emptyList())
 
             val service = createService()
             val result = service.getSuggestionsFlow(parentId, BaseItemKind.MOVIE).first()
@@ -245,10 +250,10 @@ class SuggestionServiceTest {
             val userId = UUID.randomUUID()
             val parentId = UUID.randomUUID()
             val currentUser = MutableStateFlow<JellyfinUser?>(mockUser(userId))
-            val workName = SuggestionsWorker.getOnDemandWorkName(userId, parentId, BaseItemKind.MOVIE)
+            val workName = SuggestionsWorker.getOnDemandWorkName(serverId, userId, parentId, BaseItemKind.MOVIE)
 
             every { mockServerRepository.currentUserFlow } returns currentUser
-            coEvery { mockCache.get(userId, parentId, BaseItemKind.MOVIE) } returns null
+            coEvery { mockCache.get(serverId, userId, parentId, BaseItemKind.MOVIE) } returns null
             mockEnqueueOnDemandWork()
             every { mockWorkManager.getWorkInfosForUniqueWorkFlow(SuggestionsWorker.WORK_NAME) } returns
                 flowOf(listOf(mockWorkInfo(WorkInfo.State.ENQUEUED)))
@@ -269,15 +274,16 @@ class SuggestionServiceTest {
             val libraryId = UUID.randomUUID()
             val otherLibraryId = UUID.randomUUID()
             val currentUser = MutableStateFlow<JellyfinUser?>(mockUser(userId))
-            val workName = SuggestionsWorker.getOnDemandWorkName(userId, libraryId, BaseItemKind.MOVIE)
+            val workName = SuggestionsWorker.getOnDemandWorkName(serverId, userId, libraryId, BaseItemKind.MOVIE)
 
             every { mockServerRepository.currentUserFlow } returns currentUser
             mockEnqueueOnDemandWork()
             every { mockWorkManager.getWorkInfosForUniqueWorkFlow(workName) } returns flowOf(emptyList())
 
-            coEvery { mockCache.get(userId, libraryId, BaseItemKind.MOVIE) } returns null
+            coEvery { mockCache.get(serverId, userId, libraryId, BaseItemKind.MOVIE) } returns null
             coEvery {
                 mockCache.get(
+                    serverId,
                     userId,
                     otherLibraryId,
                     BaseItemKind.MOVIE,
@@ -287,9 +293,10 @@ class SuggestionServiceTest {
             val service = createService()
             assertEquals(SuggestionsResource.Empty, service.getSuggestionsFlow(libraryId, BaseItemKind.MOVIE).first())
 
-            coEvery { mockCache.get(userId, libraryId, BaseItemKind.MOVIE) } returns null
+            coEvery { mockCache.get(serverId, userId, libraryId, BaseItemKind.MOVIE) } returns null
             coEvery {
                 mockCache.get(
+                    serverId,
                     userId,
                     libraryId,
                     BaseItemKind.SERIES,
@@ -311,6 +318,7 @@ class SuggestionServiceTest {
             val cachedId = UUID.randomUUID()
             coEvery {
                 mockCache.get(
+                    serverId,
                     userId,
                     parentId,
                     BaseItemKind.MOVIE,
@@ -335,6 +343,24 @@ class SuggestionServiceTest {
         }
 
     @Test
+    fun switchDuringHydrationDiscardsTheOldResult() =
+        runTest {
+            val user = mockUser()
+            val parent = UUID.randomUUID()
+            val cachedId = UUID.randomUUID()
+            var active = true
+            every { mockServerRepository.currentUserFlow } returns flowOf(user)
+            coEvery { sessions.open(serverId, user.id, false) } returns WorkerSession(serverId, user.id, mockApi) { active }
+            coEvery { mockCache.get(serverId, user.id, parent, BaseItemKind.MOVIE) } returns CachedSuggestions(listOf(cachedId))
+            io.mockk.mockkObject(GetItemsRequestHandler)
+            coEvery { GetItemsRequestHandler.execute(mockApi, any()) } answers {
+                active = false
+                mockQueryResult(emptyList())
+            }
+            assertEquals(SuggestionsResource.Empty, createService().getSuggestionsFlow(parent, BaseItemKind.MOVIE).first())
+        }
+
+    @Test
     fun getSuggestionsFlow_emitsEmpty_whenApiFails() =
         runTest {
             val userId = UUID.randomUUID()
@@ -346,6 +372,7 @@ class SuggestionServiceTest {
             val cachedId = UUID.randomUUID()
             coEvery {
                 mockCache.get(
+                    serverId,
                     userId,
                     parentId,
                     BaseItemKind.MOVIE,

@@ -18,14 +18,13 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ActivityContext
 import dagger.hilt.android.scopes.ActivityScoped
-import dev.aldoborrero.peke.data.RestoredSession
 import dev.aldoborrero.peke.data.ServerRepository
-import dev.aldoborrero.peke.ui.collectLatestIn
 import dev.aldoborrero.peke.util.ExceptionHandler
 import dev.aldoborrero.peke.util.PekeDispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
-import org.jellyfin.sdk.api.client.ApiClient
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import java.util.UUID
@@ -38,8 +37,7 @@ class LatestNextUpWorker
     constructor(
         @Assisted private val context: Context,
         @Assisted workerParams: WorkerParameters,
-        private val serverRepository: ServerRepository,
-        private val api: ApiClient,
+        private val sessions: WorkerSessions,
         private val latestNextUpService: LatestNextUpService,
     ) : CoroutineWorker(context, workerParams) {
         override suspend fun doWork(): Result {
@@ -50,18 +48,15 @@ class LatestNextUpWorker
                 inputData.getString(PARAM_USER_ID)?.toUUIDOrNull() ?: return Result.failure()
 
             try {
-                if (api.baseUrl.isNullOrBlank() || api.accessToken.isNullOrBlank()) {
-                    // Not active
-                    val result = serverRepository.restoreLastSession()
-                    if (result !is RestoredSession.Success) {
-                        Timber.w("No user found during run")
-                        return Result.failure()
-                    }
-                }
-                latestNextUpService.updateRemovedFromNextUp(userId)
+                val session = sessions.open(serverId, userId) ?: return Result.failure()
+                latestNextUpService.updateRemovedFromNextUp(session)
                 return Result.success()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: StaleWorkerSession) {
+                return Result.failure()
             } catch (ex: Exception) {
-                Timber.e(ex, "Error during updateRemovedFromNextUp")
+                Timber.w("Error during updateRemovedFromNextUp")
                 return Result.retry()
             }
         }
@@ -93,14 +88,15 @@ class LatestNextUpSchedulerService
         init {
             // No user yet at start isn't a sign out: cancelling then made the work run again at once on every start
             var hadUser = false
-            serverRepository.current.collectLatestIn(activity.lifecycleScope) { user ->
-                Timber.v("New user %s", user?.user?.id)
-                if (user == null) {
-                    if (hadUser) workManager.cancelUniqueWork(LatestNextUpWorker.WORK_NAME)
-                } else {
-                    hadUser = true
-                    activity.lifecycleScope.launch(dispatcher + ExceptionHandler()) {
-                        scheduleWork(user.user.id, user.server.id)
+            activity.lifecycleScope.launch(ExceptionHandler()) {
+                serverRepository.current.collect { user ->
+                    if (user == null || user.server.id != user.user.serverId || user.user.accessToken.isNullOrBlank()) {
+                        if (hadUser) workManager.cancelUniqueWork(LatestNextUpWorker.WORK_NAME)
+                    } else {
+                        hadUser = true
+                        withContext(dispatcher) {
+                            if (serverRepository.current.value === user) scheduleWork(user.user.id, user.server.id)
+                        }
                     }
                 }
             }
