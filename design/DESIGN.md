@@ -199,8 +199,8 @@ bleed night, with everything inside GitHub's 40 px edge. The Android TV launcher
 
 Six kawaii kids (`assets/avatars/`): Leo, Max and Nico; Lucy, Sara and Mia. They share the buddy's style (big round
 head, navy outline, shiny eyes, rosy cheeks) and differ by hair, accessories, skin tone and background colour, so a
-child who can't read finds their own. A kid's avatar will be a field of their profile in the Jellyfin Kids plugin,
-picked by a grown-up, so every TV shows the same one.
+child who can't read finds their own. A kid's avatar is a field of their profile in the Jellyfin Kids plugin
+(0.0.8.0 and later), picked by a grown-up, so every TV shows the same one.
 
 Each avatar sits on a round background in its own PekeTV colour:
 
