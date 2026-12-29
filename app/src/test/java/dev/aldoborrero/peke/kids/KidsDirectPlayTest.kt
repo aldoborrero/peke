@@ -164,11 +164,9 @@ class KidsDirectPlayTest {
     }
 
     @Test
-    fun `details pages hide item menus and delete from kids`() {
+    fun `details pages hide item menus from kids`() {
         val customization = kidsInterfaceCustomization(KidProfile(userId = 1))
-        listOf(RestrictedFeature.ITEM_MENUS, RestrictedFeature.DELETE).forEach {
-            assertFalse(it.name, customization.allows(it))
-        }
+        assertFalse(customization.allows(RestrictedFeature.ITEM_MENUS))
     }
 }
 

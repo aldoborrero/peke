@@ -11,8 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.data.model.BaseItem
-import dev.aldoborrero.peke.preferences.AppPreferences
-import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.ui.data.AddPlaylistViewModel
 import dev.aldoborrero.peke.ui.data.ItemDetailsDialog
 import dev.aldoborrero.peke.ui.data.ItemDetailsDialogInfo
@@ -24,13 +22,9 @@ import java.util.UUID
  * Simplifies showing a basic context menu
  */
 @Composable
-fun rememberContextMenu(
-    preferences: UserPreferences,
-    provider: ContextMenuProvider,
-): ContextMenuUtils = remember(preferences, provider) { ContextMenuUtils(preferences, provider) }
+fun rememberContextMenu(provider: ContextMenuProvider): ContextMenuUtils = remember(provider) { ContextMenuUtils(provider) }
 
 class ContextMenuUtils(
-    private val preferences: UserPreferences,
     private val provider: ContextMenuProvider,
 ) {
     private var showContextMenu by mutableStateOf<Pair<Int, BaseItem>?>(null)
@@ -79,7 +73,6 @@ class ContextMenuUtils(
                             showPlaylistDialog.makePresent(itemId)
                         },
                         onSendMediaInfo = provider::sendReportFor,
-                        onDeleteItem = { provider.deleteItem(position, it) },
                         onShowOverview = { overviewDialog = ItemDetailsDialogInfo(it) },
                         onChooseVersion = { _, _ ->
                             // Not supported on this page
@@ -100,7 +93,6 @@ class ContextMenuUtils(
                         chosenStreams = null,
                         showGoTo = true,
                         showStreamChoices = false,
-                        canDelete = provider.canDelete(item, preferences.appPreferences),
                         canRemoveContinueWatching = false,
                         canRemoveNextUp = false,
                         actions = contextActions,
@@ -138,16 +130,6 @@ interface ContextMenuProvider {
     fun isAdministrator(): Boolean
 
     fun navigateTo(destination: Destination)
-
-    fun canDelete(
-        item: BaseItem,
-        appPreferences: AppPreferences,
-    ): Boolean
-
-    fun deleteItem(
-        index: Int,
-        item: BaseItem,
-    )
 
     fun setWatched(
         position: Int,

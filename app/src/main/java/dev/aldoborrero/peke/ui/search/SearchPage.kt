@@ -139,7 +139,7 @@ fun SearchPage(
         viewModel.position.value = pos
     }
 
-    val contextMenu = rememberContextMenu(userPreferences, viewModel)
+    val contextMenu = rememberContextMenu(viewModel)
 
     LifecycleResumeEffect(Unit) {
         onPauseOrDispose {

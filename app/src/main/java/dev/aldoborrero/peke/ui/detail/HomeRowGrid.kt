@@ -1,6 +1,5 @@
 package dev.aldoborrero.peke.ui.detail
 
-import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -21,22 +20,17 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.HomeRowConfig
-import dev.aldoborrero.peke.preferences.AppPreferences
-import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.HomeSettingsService
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.services.tvAccess
 import dev.aldoborrero.peke.ui.cards.GridCard
 import dev.aldoborrero.peke.ui.components.ContextMenuProvider
@@ -69,7 +63,6 @@ import java.util.UUID
 class HomeRowGridViewModel
     @AssistedInject
     constructor(
-        @param:ApplicationContext private val context: Context,
         val serverRepository: ServerRepository,
         private val userPreferencesService: UserPreferencesService,
         private val navDrawerService: NavDrawerService,
@@ -77,7 +70,6 @@ class HomeRowGridViewModel
         private val favoriteWatchManager: FavoriteWatchManager,
         private val backdropService: BackdropService,
         private val navigationManager: NavigationManager,
-        private val mediaManagementService: MediaManagementService,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
         @Assisted private val title: StringProvider,
@@ -196,22 +188,6 @@ class HomeRowGridViewModel
         override fun navigateTo(destination: Destination) {
             navigationManager.navigateTo(destination)
         }
-
-        override fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-        override fun deleteItem(
-            index: Int,
-            item: BaseItem,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    // TODO refresh
-                }
-            }
-        }
     }
 
 data class HomeRowGridState(
@@ -221,7 +197,6 @@ data class HomeRowGridState(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeRowGrid(
-    preferences: UserPreferences,
     destination: Destination.MoreHomeRow,
     modifier: Modifier = Modifier,
     viewModel: HomeRowGridViewModel =
@@ -230,7 +205,7 @@ fun HomeRowGrid(
         ),
 ) {
     val state by viewModel.state.collectAsState()
-    val contextMenu = rememberContextMenu(preferences, viewModel)
+    val contextMenu = rememberContextMenu(viewModel)
     val gridFocusRequester = remember { FocusRequester() }
     val viewOptions = destination.config.viewOptions
 

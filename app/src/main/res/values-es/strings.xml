@@ -12,7 +12,6 @@
     <string name="confirm">Confirmar</string>
     <string name="continue_watching">Continuar viendo</string>
     <string name="decimal_seconds">%.2f segundos</string>
-    <string name="delete">Eliminar</string>
     <string name="enabled">Activado</string>
     <string name="episodes">Episodios</string>
     <string name="external_track">Externo</string>
@@ -449,8 +448,6 @@
     <string name="in_app_screensaver">Usar salvapantallas de la aplicación</string>
     <string name="no_max">Sin límite</string>
     <string name="artist">Artista</string>
-    <string name="delete_item">¿Estás seguro de que quieres eliminar este elemento?</string>
-    <string name="show_media_management">Mostrar opciones de gestión de medios</string>
     <string name="search_for">Buscar %s</string>
     <string name="show_backdrop">Mostrar imagen de fondo</string>
     <string name="albums">Álbumes</string>

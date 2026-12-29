@@ -45,7 +45,6 @@ sealed interface ContextMenu {
         val chosenStreams: ChosenStreams?,
         val showGoTo: Boolean,
         val showStreamChoices: Boolean,
-        val canDelete: Boolean,
         val canRemoveContinueWatching: Boolean,
         val canRemoveNextUp: Boolean,
         val actions: ContextMenuActions,
@@ -64,7 +63,6 @@ data class ContextMenuActions(
     val onClickFavorite: (UUID, Boolean) -> Unit,
     val onClickAddPlaylist: (UUID) -> Unit,
     val onSendMediaInfo: (UUID) -> Unit,
-    val onDeleteItem: (BaseItem) -> Unit,
     val onChooseVersion: (BaseItem, MediaSourceInfo) -> Unit,
     val onChooseTracks: (ChosenTrackResult) -> Unit,
     val onClearChosenStreams: (ChosenStreams?) -> Unit,
@@ -116,7 +114,6 @@ fun ContextMenu(
     val chosenStreams = contextMenu.chosenStreams
     val resources = LocalResources.current
     var chooseVersion by remember { mutableStateOf<DialogParams?>(null) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlayWithDialog by remember { mutableStateOf(false) }
 
     val dialogItems =
@@ -184,7 +181,6 @@ fun ContextMenu(
                 onClearChosenStreams = {
                     actions.onClearChosenStreams.invoke(chosenStreams)
                 },
-                onClickDelete = { showDeleteDialog = true },
                 onClickPlayWith = { showPlayWithDialog = true },
             )
         }
@@ -208,17 +204,6 @@ fun ContextMenu(
                 elevation = 3.dp,
             )
         }
-    }
-    if (showDeleteDialog) {
-        ConfirmDeleteDialog(
-            itemTitle = item.title ?: "",
-            onCancel = { showDeleteDialog = false },
-            onConfirm = {
-                actions.onDeleteItem.invoke(item)
-                onDismissRequest.invoke()
-            },
-            elevation = 3.dp,
-        )
     }
     if (showPlayWithDialog) {
         val dialogItems =
@@ -261,7 +246,6 @@ private fun buildContextMenuItems(
     onChooseTracks: (MediaStreamType) -> Unit,
     onShowOverview: () -> Unit,
     onClearChosenStreams: () -> Unit,
-    onClickDelete: () -> Unit,
     onClickPlayWith: () -> Unit,
 ): List<DialogItem> =
     buildList {
@@ -412,18 +396,6 @@ private fun buildContextMenuItems(
                 actions.onClickAddPlaylist.invoke(item.id)
             },
         )
-        if (contextMenu.canDelete) {
-            add(
-                DialogItem(
-                    resources.getString(R.string.delete),
-                    Icons.Default.Delete,
-                    iconColor = Color.Red.copy(alpha = .8f),
-                    dismissOnClick = false,
-                ) {
-                    onClickDelete.invoke()
-                },
-            )
-        }
         if (contextMenu.canRemoveContinueWatching && !watched && item.playbackPosition > Duration.ZERO) {
             add(
                 DialogItem(

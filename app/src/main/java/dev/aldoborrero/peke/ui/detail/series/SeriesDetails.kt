@@ -59,7 +59,6 @@ import dev.aldoborrero.peke.ui.components.ConfirmDialog
 import dev.aldoborrero.peke.ui.components.ContextMenu
 import dev.aldoborrero.peke.ui.components.ContextMenuActions
 import dev.aldoborrero.peke.ui.components.ContextMenuDialog
-import dev.aldoborrero.peke.ui.components.DeleteButton
 import dev.aldoborrero.peke.ui.components.ErrorMessage
 import dev.aldoborrero.peke.ui.components.ExpandableFaButton
 import dev.aldoborrero.peke.ui.components.ExpandablePlayButton
@@ -130,7 +129,6 @@ fun SeriesDetails(
                     showPlaylistDialog = Optional.present(itemId)
                 },
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-                onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
                     viewModel.savePlayVersion(
                         item,
@@ -183,7 +181,6 @@ fun SeriesDetails(
                 similar = state.similar,
                 played = played,
                 favorite = series.data.userData?.isFavorite ?: false,
-                canDelete = state.canDeleteSeries,
                 modifier = modifier,
                 onClickItem = { index, item ->
                     viewModel.navigateTo(item.destination())
@@ -196,7 +193,6 @@ fun SeriesDetails(
                             chosenStreams = null,
                             showGoTo = true,
                             showStreamChoices = false,
-                            canDelete = viewModel.canDelete(season, preferences.appPreferences),
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActions,
@@ -295,7 +291,6 @@ fun SeriesDetailsContent(
     extras: List<ExtrasItem>,
     played: Boolean,
     favorite: Boolean,
-    canDelete: Boolean,
     onClickItem: (Int, BaseItem) -> Unit,
     onLongClickItem: (Int, BaseItem) -> Unit,
     overviewOnClick: () -> Unit,
@@ -458,24 +453,6 @@ fun SeriesDetailsContent(
                                         }
                                     },
                             )
-                            if (canDelete) {
-                                DeleteButton(
-                                    title = series.title ?: "",
-                                    onConfirmDelete = {
-                                        position = HEADER_ROW
-                                        actions.onDeleteItem.invoke(series)
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .onFocusChanged {
-                                                if (it.isFocused) {
-                                                    scope.launch(ExceptionHandler()) {
-                                                        bringIntoViewRequester.bringIntoView()
-                                                    }
-                                                }
-                                            },
-                                )
-                            }
                         }
                     }
                 }
@@ -558,7 +535,6 @@ fun SeriesDetailsContent(
                                         chosenStreams = null,
                                         showGoTo = true,
                                         showStreamChoices = false,
-                                        canDelete = false,
                                         canRemoveContinueWatching = false,
                                         canRemoveNextUp = false,
                                         actions = actions,

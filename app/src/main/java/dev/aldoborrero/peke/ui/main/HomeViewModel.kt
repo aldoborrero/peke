@@ -11,7 +11,6 @@ import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.HomeRowConfig
 import dev.aldoborrero.peke.data.model.ServerUserConfig
-import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.HomePagePreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.DatePlayedService
@@ -21,15 +20,12 @@ import dev.aldoborrero.peke.services.HomeRowConfigDisplay
 import dev.aldoborrero.peke.services.HomeSettingsService
 import dev.aldoborrero.peke.services.LatestNextUpService
 import dev.aldoborrero.peke.services.LiveRow
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.collectLatestIn
 import dev.aldoborrero.peke.ui.combinePair
-import dev.aldoborrero.peke.ui.data.RowColumn
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.main.settings.Library
@@ -81,7 +77,6 @@ class HomeViewModel
         private val favoriteWatchManager: FavoriteWatchManager,
         private val backdropService: BackdropService,
         private val userPreferencesService: UserPreferencesService,
-        private val mediaManagementService: MediaManagementService,
         private val latestNextUpService: LatestNextUpService,
         private val datePlayedService: DatePlayedService,
     ) : ViewModel() {
@@ -516,36 +511,6 @@ class HomeViewModel
                 backdropService.submit(item)
             }
         }
-
-        fun deleteItem(
-            position: RowColumn,
-            item: BaseItem,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    val row = state.value.homeRows.getOrNull(position.row)
-                    if (row is HomeRowLoadingState.Success) {
-                        _state.update {
-                            val newRow =
-                                row.items.toMutableList().apply {
-                                    removeAt(position.column)
-                                }
-                            it.copy(
-                                homeRows =
-                                    it.homeRows.toMutableList().apply {
-                                        set(position.row, row.copy(items = newRow))
-                                    },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
 
         fun removeFromNextUp(item: BaseItem) {
             if (item.type == BaseItemKind.EPISODE) {

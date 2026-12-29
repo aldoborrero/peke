@@ -98,7 +98,6 @@ fun CollectionDetails(
                 showPlaylistDialog.makePresent(itemId)
             },
             onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-            onDeleteItem = { viewModel.deleteItem(it, position) },
             onShowOverview = { overviewDialog = ItemDetailsDialogInfo(it) },
             onChooseVersion = { _, _ ->
                 // Not supported on this page
@@ -126,7 +125,6 @@ fun CollectionDetails(
                         chosenStreams = null,
                         showGoTo = true,
                         showStreamChoices = false,
-                        canDelete = viewModel.canDelete(item, preferences.appPreferences),
                         canRemoveContinueWatching = false,
                         canRemoveNextUp = false,
                         actions = contextActionsFor(position),
@@ -199,23 +197,6 @@ fun CollectionDetails(
                             }
                         }
                     },
-                onConfirmDelete =
-                    remember {
-                        {
-                            state.collection?.let {
-                                viewModel.deleteItem(it, null)
-                            }
-                        }
-                    },
-                canDelete =
-                    remember(
-                        state.collection,
-                        preferences.appPreferences.interfacePreferences.enableMediaManagement,
-                    ) {
-                        state.collection?.let {
-                            viewModel.canDelete(it, preferences.appPreferences)
-                        } ?: false
-                    },
                 moreOnClick = {
                     showContextMenu =
                         ContextMenu.ForBaseItem(
@@ -224,11 +205,6 @@ fun CollectionDetails(
                             chosenStreams = null,
                             showGoTo = false,
                             showStreamChoices = false,
-                            canDelete =
-                                viewModel.canDelete(
-                                    state.collection!!,
-                                    preferences.appPreferences,
-                                ),
                             canRemoveContinueWatching = false,
                             canRemoveNextUp = false,
                             actions = contextActionsFor(null),
@@ -298,8 +274,6 @@ fun CollectionDetailsContent(
     onClickViewOptions: () -> Unit,
     overviewOnClick: () -> Unit,
     favoriteOnClick: () -> Unit,
-    onConfirmDelete: () -> Unit,
-    canDelete: Boolean,
     moreOnClick: () -> Unit,
     modifier: Modifier,
 ) {
@@ -398,8 +372,6 @@ fun CollectionDetailsContent(
                             getPossibleFilterValues = getPossibleFilterValues,
                             onClickViewOptions = onClickViewOptions,
                             favoriteOnClick = favoriteOnClick,
-                            onConfirmDelete = onConfirmDelete,
-                            canDelete = canDelete,
                             moreOnClick = moreOnClick,
                             modifier =
                                 Modifier

@@ -15,12 +15,10 @@ import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.ItemPlayback
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.nav.Destination
@@ -32,7 +30,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
@@ -55,7 +52,6 @@ class EpisodeViewModel
         private val favoriteWatchManager: FavoriteWatchManager,
         private val userPreferencesService: UserPreferencesService,
         private val backdropService: BackdropService,
-        private val mediaManagementService: MediaManagementService,
         @Assisted val itemId: UUID,
     ) : ViewModel() {
         @AssistedFactory
@@ -66,17 +62,8 @@ class EpisodeViewModel
         private val _state = MutableStateFlow(EpisodeState())
         val state: StateFlow<EpisodeState> = _state
 
-        val canDelete = MutableStateFlow(false)
-
         init {
             init()
-            viewModelScope.launchDefault {
-                mediaManagementService.collectCanDelete(
-                    state.map { (it.episode as? DataLoadingState.Success<BaseItem?>)?.data },
-                ) { canDelete ->
-                    this@EpisodeViewModel.canDelete.update { canDelete }
-                }
-            }
         }
 
         private fun fetchAndSetItem() {
@@ -190,12 +177,6 @@ class EpisodeViewModel
                         _state.update { it.copy(chosenStreams = result) }
                     }
                 }
-            }
-        }
-
-        fun deleteItem(item: BaseItem) {
-            deleteItem(context, mediaManagementService, item) {
-                navigationManager.goBack()
             }
         }
     }

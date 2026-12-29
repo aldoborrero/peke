@@ -15,18 +15,15 @@ import dev.aldoborrero.peke.data.filter.ItemFilterBy
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.GetItemsFilter
 import dev.aldoborrero.peke.data.model.LibraryDisplayInfo
-import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.FilterOptionCache
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.RememberedTabService
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.SlimItemFields
 import dev.aldoborrero.peke.ui.collectLatestIn
 import dev.aldoborrero.peke.ui.components.CollectionFolderState
@@ -37,7 +34,6 @@ import dev.aldoborrero.peke.ui.components.ViewOptions
 import dev.aldoborrero.peke.ui.components.baseItemKinds
 import dev.aldoborrero.peke.ui.components.defaultViewOptions
 import dev.aldoborrero.peke.ui.data.SortAndDirection
-import dev.aldoborrero.peke.ui.equalsNotNull
 import dev.aldoborrero.peke.ui.formatTypeName
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
@@ -83,7 +79,6 @@ class FavoritesViewModel
         private val favoriteWatchManager: FavoriteWatchManager,
         private val backdropService: BackdropService,
         private val userPreferencesService: UserPreferencesService,
-        private val mediaManagementService: MediaManagementService,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
         private val filterOptionCache: FilterOptionCache,
@@ -420,33 +415,6 @@ class FavoritesViewModel
             }
         }
 
-        private suspend fun refreshAfterDelete(
-            type: BaseItemKind,
-            position: Int,
-            deletedItem: BaseItem,
-        ) {
-            try {
-                val pager =
-                    collectionStateFor(type)?.let {
-                        ((it.items as? DataLoadingState.Success)?.data as? ApiRequestPager<*>)
-                    }
-
-                position.let {
-                    Timber.v("Item deleted: position=%s, id=%s", it, deletedItem.id)
-                    val item = pager?.get(it)
-                    // Exact item deleted (eg a movie) or deleted item was within the series
-                    if (item?.id == deletedItem.id ||
-                        equalsNotNull(item?.data?.id, deletedItem.data.seriesId)
-                    ) {
-                        pager?.refreshPagesAfter(position)
-                    }
-                }
-            } catch (ex: Exception) {
-                Timber.e(ex, "Error refreshing after deleted item %s", deletedItem.id)
-                showToast(context, "Error refreshing after item deleted")
-            }
-        }
-
         private fun saveLibraryDisplayInfo(
             type: BaseItemKind,
             newFilter: GetItemsFilter,
@@ -505,22 +473,6 @@ class FavoritesViewModel
             override fun isAdministrator(): Boolean = serverRepository.currentUserDto?.policy?.isAdministrator == true
 
             override fun navigateTo(destination: Destination) = navigationManager.navigateTo(destination)
-
-            override fun canDelete(
-                item: BaseItem,
-                appPreferences: AppPreferences,
-            ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-            override fun deleteItem(
-                index: Int,
-                item: BaseItem,
-            ) {
-                deleteItem(context, mediaManagementService, item) {
-                    viewModelScope.launchDefault {
-                        refreshAfterDelete(type, index, item)
-                    }
-                }
-            }
 
             override fun setWatched(
                 position: Int,

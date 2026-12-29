@@ -1,6 +1,5 @@
 package dev.aldoborrero.peke.ui.detail.collection
 
-import android.content.Context
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,7 +7,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.data.LibraryDisplayInfoDao
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.filter.FilterValueOption
@@ -16,17 +14,14 @@ import dev.aldoborrero.peke.data.filter.ItemFilterBy
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.GetItemsFilter
 import dev.aldoborrero.peke.data.model.LibraryDisplayInfo
-import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.FilterOptionCache
 import dev.aldoborrero.peke.services.ImageUrlService
 import dev.aldoborrero.peke.services.KeyValueService
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.SlimItemFields
 import dev.aldoborrero.peke.ui.collectLatestIn
 import dev.aldoborrero.peke.ui.data.RowColumn
@@ -74,12 +69,10 @@ import java.util.UUID
 class CollectionViewModel
     @AssistedInject
     constructor(
-        @param:ApplicationContext private val context: Context,
         private val api: ApiClient,
         val serverRepository: ServerRepository,
         private val navigationManager: NavigationManager,
         private val preferencesService: UserPreferencesService,
-        private val mediaManagementService: MediaManagementService,
         private val favoriteWatchManager: FavoriteWatchManager,
         private val backdropService: BackdropService,
         private val keyValueService: KeyValueService,
@@ -393,7 +386,7 @@ class CollectionViewModel
             if (itemId == state.value.collection?.id) {
                 refreshCollection()
             } else if (position != null) {
-                refreshItem(itemId, position, false)
+                refreshItem(itemId, position)
             }
         }
 
@@ -406,7 +399,7 @@ class CollectionViewModel
             if (itemId == state.value.collection?.id) {
                 refreshCollection()
             } else if (position != null) {
-                refreshItem(itemId, position, false)
+                refreshItem(itemId, position)
             }
         }
 
@@ -421,28 +414,9 @@ class CollectionViewModel
             }
         }
 
-        fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-        fun deleteItem(
-            item: BaseItem,
-            position: RowColumn?,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchIO {
-                    if (position != null) {
-                        refreshItem(itemId, position, true)
-                    }
-                }
-            }
-        }
-
         private suspend fun refreshItem(
             itemId: UUID,
             position: RowColumn,
-            isDelete: Boolean,
         ) {
             state.value.let { state ->
                 val items =
@@ -455,11 +429,7 @@ class CollectionViewModel
                     } else {
                         state.items as? ApiRequestPager<*>
                     }
-                if (isDelete) {
-                    items?.refreshPagesAfter(position.column)
-                } else {
-                    items?.refreshItem(position.column, itemId)
-                }
+                items?.refreshItem(position.column, itemId)
             }
         }
 

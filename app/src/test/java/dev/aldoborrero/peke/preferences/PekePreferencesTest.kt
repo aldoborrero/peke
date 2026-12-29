@@ -48,10 +48,29 @@ class PekePreferencesTest {
     }
 
     @Test
+    fun legacyMediaManagementFlagIsUnknownEvenWhenEnabled() {
+        // InterfacePreferences: show_clock = true, enable_media_management = true, show_logos = true.
+        val legacy = InterfacePreferences.parseFrom(byteArrayOf(0x30, 1, 0x60, 1, 0x68, 1))
+        val restored =
+            InterfacePreferences.parseFrom(
+                legacy
+                    .toBuilder()
+                    .setShowClock(false)
+                    .build()
+                    .toByteArray(),
+            )
+        assertTrue(legacy.showClock && restored.showLogos)
+        assertTrue(
+            InterfacePreferences::class.java.fields.none {
+                it.name.endsWith("_FIELD_NUMBER") && it.getInt(null) == 12
+            },
+        )
+    }
+
+    @Test
     fun settingsForGrownUpViewingAreLeftOut() {
         val excluded =
             listOf(
-                AppPreference.ManageMedia,
                 AppPreference.DisplayTogglesPref,
                 AppPreference.ShowLogos,
                 AppPreference.BackdropStylePref,

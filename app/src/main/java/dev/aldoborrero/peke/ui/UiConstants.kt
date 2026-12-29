@@ -47,7 +47,6 @@ val DetailItemFields =
         ItemFields.CHAPTERS,
         ItemFields.MEDIA_SOURCES,
         ItemFields.MEDIA_SOURCE_COUNT,
-        ItemFields.CAN_DELETE,
         ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
     )
 
@@ -60,7 +59,6 @@ val PlaylistItemFields =
         ItemFields.OVERVIEW,
         ItemFields.SORT_NAME,
         ItemFields.MEDIA_SOURCE_COUNT,
-        ItemFields.CAN_DELETE,
         ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
     )
 
@@ -72,7 +70,6 @@ val SlimItemFields =
         ItemFields.OVERVIEW,
         ItemFields.SORT_NAME,
         ItemFields.MEDIA_SOURCE_COUNT,
-        ItemFields.CAN_DELETE,
     )
 
 /**
@@ -83,7 +80,6 @@ val ItemRowFields = SlimItemFields + ItemFields.PRIMARY_IMAGE_ASPECT_RATIO
 val HomeItemFields =
     listOf(
         ItemFields.OVERVIEW,
-        ItemFields.CAN_DELETE,
     )
 
 /** A programme's fields: its channel, and the channel's logo tag for the live cards (spec 034) */

@@ -13,9 +13,6 @@ enum class RestrictedFeature {
     /** Context menus and More buttons on items */
     ITEM_MENUS,
 
-    /** Deleting media */
-    DELETE,
-
     /** Reordering playlists */
     EDIT_PLAYLISTS,
 

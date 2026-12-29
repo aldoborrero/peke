@@ -15,12 +15,10 @@ import dev.aldoborrero.peke.preferences.updateSearchPreferences
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.KeyValueService
 import dev.aldoborrero.peke.services.LiveTvService
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.services.tvAccess
 import dev.aldoborrero.peke.ui.ProgramItemFields
 import dev.aldoborrero.peke.ui.SlimItemFields
@@ -69,7 +67,6 @@ class SearchViewModel
         val userPreferencesService: UserPreferencesService,
         private val serverRepository: ServerRepository,
         private val favoriteWatchManager: FavoriteWatchManager,
-        private val mediaManagementService: MediaManagementService,
         private val serverReportService: ServerReportService,
         private val liveTvService: LiveTvService,
         private val keyValueService: KeyValueService,
@@ -80,7 +77,7 @@ class SearchViewModel
         /**
          * The kids result rows show the picture, title and progress, which come without extra fields, and one image of
          * each type: the picture can be the series' or the parent's when the item has none. The overview, sort name,
-         * versions and delete right are for the grown-up grid, which combined results show to kids too.
+         * and versions are for the grown-up grid, which combined results show to kids too.
          */
         private val kidsRows: Boolean get() = kidsModeService.isActive && !combinedMode
         private val resultFields: List<ItemFields>? get() = if (kidsRows) null else SlimItemFields
@@ -324,22 +321,6 @@ class SearchViewModel
             navigationManager.navigateTo(destination)
         }
 
-        override fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
-        override fun deleteItem(
-            index: Int,
-            item: BaseItem,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    refreshItem(item.id)
-                }
-            }
-        }
-
         private suspend fun refreshItem(itemId: UUID) {
             try {
                 val position = position.value
@@ -355,7 +336,6 @@ class SearchViewModel
 
                 Timber.v("Item refresh: position=%s", position)
                 val item = items.getOrNull(position.column)
-                // Exact item deleted (eg a movie) or deleted item was within the series
                 if (item != null && item.id == itemId) {
                     val newItem =
                         api.userLibraryApi

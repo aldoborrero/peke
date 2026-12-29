@@ -47,21 +47,16 @@ import dev.aldoborrero.peke.kids.KidsItemTypes
 import dev.aldoborrero.peke.kids.LocalKidsMode
 import dev.aldoborrero.peke.kids.isActive
 import dev.aldoborrero.peke.kids.kidsPlayKeyDestination
-import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.FilterOptionCache
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.SlimItemFields
 import dev.aldoborrero.peke.ui.data.SortAndDirection
-import dev.aldoborrero.peke.ui.equalsNotNull
-import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.nav.Destination
 import dev.aldoborrero.peke.ui.rememberInt
@@ -79,9 +74,6 @@ import dev.aldoborrero.peke.util.successValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -112,7 +104,6 @@ class CollectionFolderViewModel
         private val backdropService: BackdropService,
         private val navigationManager: NavigationManager,
         private val userPreferencesService: UserPreferencesService,
-        private val mediaManagementService: MediaManagementService,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
         private val filterOptionCache: FilterOptionCache,
@@ -203,35 +194,6 @@ class CollectionFolderViewModel
                         )
                     }
                 }
-            }
-            mediaManagementService.deletedItemFlow
-                .onEach { deletedItem ->
-                    refreshAfterDelete(position, deletedItem.item)
-                }.catch { ex ->
-                    Timber.e(ex, "Error refreshing after deleted item")
-                }.launchIn(viewModelScope)
-        }
-
-        private suspend fun refreshAfterDelete(
-            position: Int,
-            deletedItem: BaseItem,
-        ) {
-            try {
-                val pager =
-                    ((state.value.items as? DataLoadingState.Success)?.data as? ApiRequestPager<*>)
-                position.let {
-                    Timber.v("Item deleted: position=%s, id=%s", it, itemId)
-                    val item = pager?.get(it)
-                    // Exact item deleted (eg a movie) or deleted item was within the series
-                    if (item?.id == deletedItem.id ||
-                        equalsNotNull(item?.data?.id, deletedItem.data.seriesId)
-                    ) {
-                        pager?.refreshPagesAfter(position)
-                    }
-                }
-            } catch (ex: Exception) {
-                Timber.e(ex, "Error refreshing after deleted item %s", itemId)
-                showToast(context, "Error refreshing after item deleted")
             }
         }
 
@@ -522,22 +484,6 @@ class CollectionFolderViewModel
             navigationManager.navigateTo(destination)
         }
 
-        override fun deleteItem(
-            index: Int,
-            item: BaseItem,
-        ) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    refreshAfterDelete(index, item)
-                }
-            }
-        }
-
-        override fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
-
         override fun sendReportFor(itemId: UUID) = serverReportService.sendMediaReportFor(itemId)
 
         override fun isAdministrator(): Boolean = serverRepository.currentUserDto?.policy?.isAdministrator == true
@@ -741,7 +687,7 @@ fun CollectionFolderViewContent(
     // Track if leaving page due to clicking the random button so focus can be restored there
     var clickedRandom by rememberSaveable { mutableStateOf(false) }
 
-    val contextMenu = rememberContextMenu(preferences, provider)
+    val contextMenu = rememberContextMenu(provider)
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
     var filterDropdownShowing by remember { mutableStateOf(false) }
     val headerRowFocusRequester = remember { FocusRequester() }

@@ -27,8 +27,6 @@ fun FocusedEpisodeFooter(
     moreOnClick: () -> Unit,
     watchOnClick: () -> Unit,
     favoriteOnClick: () -> Unit,
-    canDelete: Boolean,
-    onConfirmDelete: () -> Unit,
     onChooseVersion: (MediaSourceInfo) -> Unit,
     modifier: Modifier = Modifier,
     buttonOnFocusChanged: (FocusState) -> Unit = {},
@@ -42,7 +40,6 @@ fun FocusedEpisodeFooter(
         modifier = modifier,
     ) {
         ExpandablePlayButtons(
-            title = ep.title ?: "",
             resumePosition = resumePosition,
             watched = dto.userData?.played ?: false,
             favorite = dto.userData?.isFavorite ?: false,
@@ -51,8 +48,6 @@ fun FocusedEpisodeFooter(
             watchOnClick = watchOnClick,
             favoriteOnClick = favoriteOnClick,
             buttonOnFocusChanged = buttonOnFocusChanged,
-            canDelete = canDelete,
-            onConfirmDelete = onConfirmDelete,
             chooseVersionParams =
                 remember(chosenStreams, ep, onChooseVersion) {
                     ChooseVersionParams(

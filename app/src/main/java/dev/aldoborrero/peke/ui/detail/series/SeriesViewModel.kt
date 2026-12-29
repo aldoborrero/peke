@@ -15,17 +15,14 @@ import dev.aldoborrero.peke.data.ItemPlaybackRepository
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.data.model.ItemPlayback
-import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.ExtrasService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.ItemHandOver
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.StreamChoiceService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.services.deleteItem
 import dev.aldoborrero.peke.ui.ItemRowFields
 import dev.aldoborrero.peke.ui.equalsNotNull
 import dev.aldoborrero.peke.ui.gt
@@ -50,10 +47,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,7 +81,6 @@ class SeriesViewModel
         val serverReportService: ServerReportService,
         private val userPreferencesService: UserPreferencesService,
         private val backdropService: BackdropService,
-        private val mediaManagementService: MediaManagementService,
         private val itemHandOver: ItemHandOver,
         @Assisted val seriesId: UUID,
         @Assisted val seasonEpisodeIds: SeasonEpisodeIds?,
@@ -126,11 +118,6 @@ class SeriesViewModel
                         _state.update { it.copy(series = DataLoadingState.Error(ex)) }
                         return@launchIO
                     }
-                viewModelScope.launchDefault {
-                    mediaManagementService.collectCanDelete(flowOf(series)) { canDelete ->
-                        _state.update { it.copy(canDeleteSeries = canDelete) }
-                    }
-                }
                 viewModelScope.launchDefault { backdropService.submit(series) }
 
                 val seasonsDeferred = getSeasons(series, seasonEpisodeIds?.seasonNumber)
@@ -231,20 +218,6 @@ class SeriesViewModel
                         }
                     }
                 }
-                mediaManagementService.deletedItemFlow
-                    .onEach { deletedItem ->
-                        if (deletedItem.item.data.seriesId == seriesId) {
-                            Timber.d(
-                                "Item %s deleted from series %s",
-                                deletedItem.item.id,
-                                seriesId,
-                            )
-                            val seasons = getSeasons(series, seasonEpisodeIds?.seasonNumber).await()
-                            _state.update { it.copy(seasons = seasons) }
-                        }
-                    }.catch { ex ->
-                        Timber.e(ex, "Error refreshing after deleted item")
-                    }.launchIn(viewModelScope)
             }
         }
 
@@ -294,14 +267,9 @@ class SeriesViewModel
                         enableUserData = seriesPageType == SeriesPageType.DETAILS,
                         fields =
                             if (seriesPageType == SeriesPageType.DETAILS) {
-                                listOf(
-                                    ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
-                                    ItemFields.CAN_DELETE,
-                                )
+                                listOf(ItemFields.PRIMARY_IMAGE_ASPECT_RATIO)
                             } else {
-                                listOf(
-                                    ItemFields.CAN_DELETE,
-                                )
+                                emptyList()
                             },
                     )
                 val pager =
@@ -333,7 +301,6 @@ class SeriesViewModel
                             ItemFields.OVERVIEW,
                             ItemFields.CUSTOM_RATING,
                             ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
-                            ItemFields.CAN_DELETE,
                             ItemFields.PARENT_ID,
                         ),
                 )
@@ -645,70 +612,6 @@ class SeriesViewModel
                 lookUpChosenTracks(item.id, item)
             }
         }
-
-        fun deleteItem(item: BaseItem) {
-            deleteItem(context, mediaManagementService, item) {
-                viewModelScope.launchDefault {
-                    if (item.type == BaseItemKind.SERIES) {
-                        navigationManager.goBack()
-                    } else if (seriesPageType == SeriesPageType.DETAILS) {
-                        state.value.series.successValue?.let { series ->
-                            val seasons = getSeasons(series, null).await()
-                            if (seasons.isEmpty()) {
-                                navigationManager.goBack()
-                            } else {
-                                _state.update { it.copy(seasons = seasons) }
-                            }
-                        }
-                    } else {
-                        position.value.let { (_, episodeIndex) ->
-                            val eps = state.value.episodes as? EpisodeList.Success
-                            if (eps != null) {
-                                val pager = eps.episodes
-                                val lastIndex = pager.lastIndex
-                                pager.refreshPagesAfter(episodeIndex)
-                                if (pager.isEmpty()) {
-                                    navigationManager.goBack()
-                                } else {
-                                    if (episodeIndex == lastIndex) {
-                                        // Deleted last episode, so need to move left
-                                        _state.update {
-                                            it.copy(
-                                                episodes =
-                                                    EpisodeList.Success(
-                                                        eps.seasonId,
-                                                        pager,
-                                                        episodeIndex - 1,
-                                                    ),
-                                            )
-                                        }
-                                        position.update { it.copy(episodeRowIndex = episodeIndex - 1) }
-                                    } else {
-                                        _state.update {
-                                            it.copy(
-                                                episodes =
-                                                    EpisodeList.Success(
-                                                        eps.seasonId,
-                                                        pager,
-                                                        episodeIndex,
-                                                    ),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        suspend fun canDelete(item: BaseItem): Boolean = mediaManagementService.canDelete(item)
-
-        fun canDelete(
-            item: BaseItem,
-            appPreferences: AppPreferences,
-        ): Boolean = mediaManagementService.canDelete(item, appPreferences)
     }
 
 sealed interface EpisodeList {
@@ -891,6 +794,5 @@ data class SeriesState(
     val episodes: EpisodeList = EpisodeList.Loading,
     val extras: List<ExtrasItem> = emptyList(),
     val similar: List<BaseItem> = emptyList(),
-    val canDeleteSeries: Boolean = false,
     val chosenStreams: ChosenStreams? = null,
 )

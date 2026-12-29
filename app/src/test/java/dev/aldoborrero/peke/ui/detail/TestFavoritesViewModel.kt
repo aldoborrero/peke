@@ -8,7 +8,6 @@ import dev.aldoborrero.peke.data.model.GetItemsFilter
 import dev.aldoborrero.peke.services.BackdropService
 import dev.aldoborrero.peke.services.FavoriteWatchManager
 import dev.aldoborrero.peke.services.FilterOptionCache
-import dev.aldoborrero.peke.services.MediaManagementService
 import dev.aldoborrero.peke.services.NavDrawerItemState
 import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.NavigationManager
@@ -53,7 +52,6 @@ class TestFavoritesViewModel {
     private val favoriteWatchManager: FavoriteWatchManager = mockk()
     private val backdropService: BackdropService = mockk()
     private val userPreferencesService: UserPreferencesService = mockk()
-    private val mediaManagementService: MediaManagementService = mockk()
     private val streamChoiceService: StreamChoiceService = mockk()
     private val serverReportService: ServerReportService = mockk()
     private val filterOptionCache: FilterOptionCache = mockk()
@@ -88,7 +86,6 @@ class TestFavoritesViewModel {
             favoriteWatchManager = favoriteWatchManager,
             backdropService = backdropService,
             userPreferencesService = userPreferencesService,
-            mediaManagementService = mediaManagementService,
             streamChoiceService = streamChoiceService,
             serverReportService = serverReportService,
             filterOptionCache = filterOptionCache,

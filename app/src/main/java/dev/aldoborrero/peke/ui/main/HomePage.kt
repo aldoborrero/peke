@@ -185,11 +185,6 @@ fun HomePage(
                                 chosenStreams = null,
                                 showGoTo = true,
                                 showStreamChoices = false,
-                                canDelete =
-                                    viewModel.canDelete(
-                                        item,
-                                        preferences.appPreferences,
-                                    ),
                                 canRemoveContinueWatching = canRemoveContinueWatching,
                                 canRemoveNextUp = canRemoveNextUp,
                                 actions =
@@ -202,9 +197,6 @@ fun HomePage(
                                             showPlaylistDialog = itemId
                                         },
                                         onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
-                                        onDeleteItem = {
-                                            viewModel.deleteItem(position, it)
-                                        },
                                         onChooseVersion = { _, _ ->
                                             // Not supported on this page
                                         },

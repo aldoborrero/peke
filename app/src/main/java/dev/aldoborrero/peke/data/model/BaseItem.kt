@@ -82,8 +82,6 @@ data class BaseItem(
         }
     }
 
-    val canDelete: Boolean get() = data.canDelete == true
-
     val aspectRatio: Float? get() = data.primaryImageAspectRatio?.toFloat()?.takeIf { it > 0 }
 
     val indexNumber get() = data.indexNumber
