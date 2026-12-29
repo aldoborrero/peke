@@ -7,12 +7,11 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import dev.aldoborrero.peke.data.RestoredSession
-import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.preferences.AppPreference
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import dev.aldoborrero.peke.util.PekeDispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -20,7 +19,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.userViewsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -43,9 +41,8 @@ class SuggestionsWorker
     constructor(
         @Assisted private val context: Context,
         @Assisted workerParams: WorkerParameters,
-        private val serverRepository: ServerRepository,
+        private val sessions: WorkerSessions,
         private val preferences: DataStore<AppPreferences>,
-        private val api: ApiClient,
         private val cache: SuggestionsCache,
     ) : CoroutineWorker(context, workerParams) {
         override suspend fun doWork(): Result {
@@ -56,22 +53,16 @@ class SuggestionsWorker
                 inputData
                     .getString(PARAM_ITEM_KIND)
                     ?.let { runCatching { BaseItemKind.fromName(it) }.getOrNull() }
-            val mode = if (requestedParentId == null && requestedItemKind == null) "periodic" else "on-demand"
+            val onDemand = inputData.getString(PARAM_PARENT_ID) != null || inputData.getString(PARAM_ITEM_KIND) != null
+            val mode = if (onDemand) "on-demand" else "periodic"
             Timber.d("Starting SuggestionsWorker mode=%s", mode)
-            if ((requestedParentId == null) != (requestedItemKind == null)) {
-                Timber.w("Invalid on-demand suggestions input parent=%s kind=%s", requestedParentId, requestedItemKind)
+            if (onDemand && (requestedParentId == null || requestedItemKind == null)) {
+                Timber.w("Invalid on-demand suggestions input")
                 return Result.failure()
             }
 
-            if (api.baseUrl.isNullOrBlank() || api.accessToken.isNullOrBlank()) {
-                val result = serverRepository.restoreLastSession()
-                if (result !is RestoredSession.Success) {
-                    Timber.w("No user found during run")
-                    return Result.failure()
-                }
-            }
-
             try {
+                val session = sessions.open(serverId, userId) ?: return Result.failure()
                 val prefs = preferences.data.firstOrNull() ?: AppPreferences.getDefaultInstance()
                 val itemsPerRow =
                     prefs.homePagePreferences.maxItemsPerRow
@@ -88,7 +79,7 @@ class SuggestionsWorker
                     fetchAndCacheSuggestions(
                         context,
                         requestedParentId,
-                        userId,
+                        session,
                         requestedItemKind,
                         itemsPerRow,
                     )
@@ -101,10 +92,12 @@ class SuggestionsWorker
                 }
 
                 val views =
-                    api.userViewsApi
-                        .getUserViews(userId = userId)
-                        .content.items
-                        .orEmpty()
+                    session.request { api ->
+                        api.userViewsApi
+                            .getUserViews(userId = userId)
+                            .content.items
+                            .orEmpty()
+                    }
                 if (views.isEmpty()) {
                     Timber.d("No user views found for periodic suggestions refresh")
                     return Result.success()
@@ -131,22 +124,19 @@ class SuggestionsWorker
                                         fetchAndCacheSuggestions(
                                             context,
                                             view.id,
-                                            userId,
+                                            session,
                                             view.itemKind,
                                             itemsPerRow,
                                         )
                                         ensureActive()
                                     }.onFailure { e ->
-                                        Timber.e(
-                                            e,
-                                            "Failed to fetch suggestions for parent=%s kind=%s",
-                                            view.id,
-                                            view.itemKind,
-                                        )
+                                        if (e is CancellationException || e is StaleWorkerSession) throw e
+                                        Timber.w("Failed to fetch suggestions")
                                     }
                                 }
                             }.awaitAll()
                     }
+                session.checkCurrent()
                 val successCount = results.count { it.isSuccess }
                 val failureCount = results.count { it.isFailure }
                 if (failureCount > 0 && successCount == 0) {
@@ -155,14 +145,18 @@ class SuggestionsWorker
                 }
                 Timber.d("Completed with $successCount successes and $failureCount failures")
                 return Result.success()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: StaleWorkerSession) {
+                return Result.failure()
             } catch (ex: ApiClientException) {
-                Timber.w(ex, "SuggestionsWorker ApiClientException, mode=%s", mode)
+                Timber.w("SuggestionsWorker ApiClientException, mode=%s", mode)
                 if (mode == "on-demand") {
                     return Result.failure()
                 }
                 return Result.retry()
             } catch (e: Exception) {
-                Timber.e(e, "SuggestionsWorker failed")
+                Timber.e("SuggestionsWorker failed")
                 return Result.failure()
             }
         }
@@ -170,7 +164,7 @@ class SuggestionsWorker
         private suspend fun fetchAndCacheSuggestions(
             coroutineContext: CoroutineContext,
             parentId: UUID,
-            userId: UUID,
+            session: WorkerSession,
             itemKind: BaseItemKind,
             itemsPerRow: Int,
         ) {
@@ -178,12 +172,14 @@ class SuggestionsWorker
                 fetchSuggestions(
                     coroutineContext,
                     parentId,
-                    userId,
+                    session,
                     itemKind,
                     itemsPerRow,
                 )
             val newIds = suggestions.map { it.id }
-            val cachedIds = cache.get(userId, parentId, itemKind)?.ids
+            session.checkCurrent()
+            val cachedIds = cache.get(session.serverId, session.userId, parentId, itemKind)?.ids
+            session.checkCurrent()
             if (cachedIds == newIds) {
                 Timber.v(
                     "Suggestions unchanged for parent=%s kind=%s count=%d; skipping cache write",
@@ -194,7 +190,8 @@ class SuggestionsWorker
                 return
             }
             cache.put(
-                userId,
+                session.serverId,
+                session.userId,
                 parentId,
                 itemKind,
                 newIds,
@@ -214,7 +211,7 @@ class SuggestionsWorker
         private suspend fun fetchSuggestions(
             coroutineContext: CoroutineContext,
             parentId: UUID,
-            userId: UUID,
+            session: WorkerSession,
             itemKind: BaseItemKind,
             itemsPerRow: Int,
         ): List<BaseItemDto> =
@@ -230,7 +227,7 @@ class SuggestionsWorker
                     async(coroutineContext) {
                         fetchItems(
                             parentId = parentId,
-                            userId = userId,
+                            session = session,
                             itemKind = historyItemType,
                             sortBy = ItemSortBy.DATE_PLAYED,
                             isPlayed = true,
@@ -255,7 +252,7 @@ class SuggestionsWorker
                         } else {
                             fetchItems(
                                 parentId = parentId,
-                                userId = userId,
+                                session = session,
                                 itemKind = itemKind,
                                 sortBy = ItemSortBy.RANDOM,
                                 isPlayed = false,
@@ -270,7 +267,7 @@ class SuggestionsWorker
                     async(coroutineContext) {
                         fetchItems(
                             parentId = parentId,
-                            userId = userId,
+                            session = session,
                             itemKind = itemKind,
                             sortBy = ItemSortBy.RANDOM,
                             isPlayed = false,
@@ -282,7 +279,7 @@ class SuggestionsWorker
                     async(coroutineContext) {
                         fetchItems(
                             parentId = parentId,
-                            userId = userId,
+                            session = session,
                             itemKind = itemKind,
                             sortBy = ItemSortBy.DATE_CREATED,
                             sortOrder = SortOrder.DESCENDING,
@@ -307,7 +304,7 @@ class SuggestionsWorker
 
         private suspend fun fetchItems(
             parentId: UUID,
-            userId: UUID,
+            session: WorkerSession,
             itemKind: BaseItemKind,
             sortBy: ItemSortBy,
             isPlayed: Boolean,
@@ -320,7 +317,7 @@ class SuggestionsWorker
             val request =
                 GetItemsRequest(
                     parentId = parentId,
-                    userId = userId,
+                    userId = session.userId,
                     fields = extraFields,
                     includeItemTypes = listOf(itemKind),
                     genreIds = genreIds,
@@ -333,10 +330,12 @@ class SuggestionsWorker
                     enableTotalRecordCount = false,
                     imageTypeLimit = 0,
                 )
-            return GetItemsRequestHandler
-                .execute(api, request)
-                .content.items
-                .orEmpty()
+            return session.request { api ->
+                GetItemsRequestHandler
+                    .execute(api, request)
+                    .content.items
+                    .orEmpty()
+            }
         }
 
         companion object {
@@ -347,16 +346,18 @@ class SuggestionsWorker
             const val PARAM_ITEM_KIND = "itemKind"
 
             fun getOnDemandWorkName(
+                serverId: UUID,
                 userId: UUID,
                 parentId: UUID,
                 itemKind: BaseItemKind,
-            ): String = "$WORK_NAME.onDemand.$userId.$parentId.${itemKind.serialName}"
+            ): String = "$WORK_NAME.onDemand.$serverId.$userId.$parentId.${itemKind.serialName}"
 
             fun getOnDemandWorkTag(
+                serverId: UUID,
                 userId: UUID,
                 parentId: UUID,
                 itemKind: BaseItemKind,
-            ): String = "suggestions:$userId:$parentId:${itemKind.serialName}"
+            ): String = "suggestions:$serverId:$userId:$parentId:${itemKind.serialName}"
 
             fun getTypeForCollection(collectionType: CollectionType?): BaseItemKind? =
                 when (collectionType) {

@@ -16,6 +16,22 @@ import java.util.UUID
 import kotlin.io.path.createTempDirectory
 
 class SuggestionsCacheTest {
+    private val serverId = UUID.randomUUID()
+
+    @Test
+    fun sameUserAndLibraryOnAnotherServerMissInMemoryAndOnDisk() =
+        runTest {
+            val cache = testCacheWithTempDir()
+            val user = UUID.randomUUID()
+            val library = UUID.randomUUID()
+            val other = UUID.randomUUID()
+            cache.put(serverId, user, library, BaseItemKind.MOVIE, listOf(UUID.randomUUID()))
+            for (reader in listOf(cache, testCacheWithTempDir())) {
+                assertEquals(null, reader.get(other, user, library, BaseItemKind.MOVIE))
+                assertNotNull(reader.get(serverId, user, library, BaseItemKind.MOVIE))
+            }
+        }
+
     private val tempDir = createTempDirectory("suggestions-cache-test").toFile()
 
     @After
@@ -43,9 +59,9 @@ class SuggestionsCacheTest {
             val userId = UUID.randomUUID()
             val libId = UUID.randomUUID()
 
-            cache.put(userId, libId, BaseItemKind.MOVIE, emptyList())
+            cache.put(serverId, userId, libId, BaseItemKind.MOVIE, emptyList())
 
-            val loaded = cache.get(userId, libId, BaseItemKind.MOVIE)
+            val loaded = cache.get(serverId, userId, libId, BaseItemKind.MOVIE)
             assertNotNull(loaded)
             assertEquals(0, loaded!!.ids.size)
         }
@@ -57,14 +73,14 @@ class SuggestionsCacheTest {
             val userId = UUID.randomUUID()
             val libId = UUID.randomUUID()
 
-            cache1.put(userId, libId, BaseItemKind.MOVIE, emptyList())
+            cache1.put(serverId, userId, libId, BaseItemKind.MOVIE, emptyList())
 
             // Create a fresh instance which won't have the memory entry
             val cache2 = testCacheWithTempDir()
             // memoryCache should be empty
             assertTrue(memoryCacheOf(cache2).isEmpty())
 
-            val loaded = cache2.get(userId, libId, BaseItemKind.MOVIE)
+            val loaded = cache2.get(serverId, userId, libId, BaseItemKind.MOVIE)
             assertNotNull(loaded)
             assertEquals(0, loaded!!.ids.size)
             // After read, memory cache should contain the entry
@@ -84,7 +100,7 @@ class SuggestionsCacheTest {
             for (i in 0 until (limit + 2)) {
                 val libId = UUID.randomUUID()
                 libIds.add(libId)
-                cache.put(userId, libId, BaseItemKind.MOVIE, emptyList())
+                cache.put(serverId, userId, libId, BaseItemKind.MOVIE, emptyList())
             }
 
             // memoryCache should be bounded to the limit
@@ -108,11 +124,11 @@ class SuggestionsCacheTest {
             val movieIds = List(2) { UUID.randomUUID() }
             val tvIds = List(3) { UUID.randomUUID() }
 
-            cache.put(userId, movieLibraryId, BaseItemKind.MOVIE, movieIds)
-            cache.put(userId, tvLibraryId, BaseItemKind.MOVIE, tvIds)
+            cache.put(serverId, userId, movieLibraryId, BaseItemKind.MOVIE, movieIds)
+            cache.put(serverId, userId, tvLibraryId, BaseItemKind.MOVIE, tvIds)
 
-            val loadedMovies = cache.get(userId, movieLibraryId, BaseItemKind.MOVIE)
-            val loadedTv = cache.get(userId, tvLibraryId, BaseItemKind.MOVIE)
+            val loadedMovies = cache.get(serverId, userId, movieLibraryId, BaseItemKind.MOVIE)
+            val loadedTv = cache.get(serverId, userId, tvLibraryId, BaseItemKind.MOVIE)
 
             assertNotNull(loadedMovies)
             assertNotNull(loadedTv)
@@ -132,11 +148,11 @@ class SuggestionsCacheTest {
             val movieIds = listOf(UUID.randomUUID())
             val seriesIds = List(2) { UUID.randomUUID() }
 
-            cache.put(userId, libraryId, BaseItemKind.MOVIE, movieIds)
-            cache.put(userId, libraryId, BaseItemKind.SERIES, seriesIds)
+            cache.put(serverId, userId, libraryId, BaseItemKind.MOVIE, movieIds)
+            cache.put(serverId, userId, libraryId, BaseItemKind.SERIES, seriesIds)
 
-            val loadedMovies = cache.get(userId, libraryId, BaseItemKind.MOVIE)
-            val loadedSeries = cache.get(userId, libraryId, BaseItemKind.SERIES)
+            val loadedMovies = cache.get(serverId, userId, libraryId, BaseItemKind.MOVIE)
+            val loadedSeries = cache.get(serverId, userId, libraryId, BaseItemKind.SERIES)
 
             assertNotNull(loadedMovies)
             assertNotNull(loadedSeries)
@@ -160,22 +176,22 @@ class SuggestionsCacheTest {
             val ids3 = listOf(UUID.randomUUID())
 
             // Simulate rapid switching: put -> get -> put -> get pattern
-            cache.put(userId, lib1, BaseItemKind.MOVIE, ids1)
-            assertEquals(ids1[0], cache.get(userId, lib1, BaseItemKind.MOVIE)?.ids?.firstOrNull())
+            cache.put(serverId, userId, lib1, BaseItemKind.MOVIE, ids1)
+            assertEquals(ids1[0], cache.get(serverId, userId, lib1, BaseItemKind.MOVIE)?.ids?.firstOrNull())
 
-            cache.put(userId, lib2, BaseItemKind.MOVIE, ids2)
-            assertEquals(ids2[0], cache.get(userId, lib2, BaseItemKind.MOVIE)?.ids?.firstOrNull())
+            cache.put(serverId, userId, lib2, BaseItemKind.MOVIE, ids2)
+            assertEquals(ids2[0], cache.get(serverId, userId, lib2, BaseItemKind.MOVIE)?.ids?.firstOrNull())
 
             // Switch back to lib1 - should still have correct data
-            assertEquals(ids1[0], cache.get(userId, lib1, BaseItemKind.MOVIE)?.ids?.firstOrNull())
+            assertEquals(ids1[0], cache.get(serverId, userId, lib1, BaseItemKind.MOVIE)?.ids?.firstOrNull())
 
-            cache.put(userId, lib3, BaseItemKind.MOVIE, ids3)
-            assertEquals(ids3[0], cache.get(userId, lib3, BaseItemKind.MOVIE)?.ids?.firstOrNull())
+            cache.put(serverId, userId, lib3, BaseItemKind.MOVIE, ids3)
+            assertEquals(ids3[0], cache.get(serverId, userId, lib3, BaseItemKind.MOVIE)?.ids?.firstOrNull())
 
             // Verify all libraries still have correct data after rapid switching
-            assertEquals(ids1[0], cache.get(userId, lib1, BaseItemKind.MOVIE)?.ids?.firstOrNull())
-            assertEquals(ids2[0], cache.get(userId, lib2, BaseItemKind.MOVIE)?.ids?.firstOrNull())
-            assertEquals(ids3[0], cache.get(userId, lib3, BaseItemKind.MOVIE)?.ids?.firstOrNull())
+            assertEquals(ids1[0], cache.get(serverId, userId, lib1, BaseItemKind.MOVIE)?.ids?.firstOrNull())
+            assertEquals(ids2[0], cache.get(serverId, userId, lib2, BaseItemKind.MOVIE)?.ids?.firstOrNull())
+            assertEquals(ids3[0], cache.get(serverId, userId, lib3, BaseItemKind.MOVIE)?.ids?.firstOrNull())
         }
 
     @Test
@@ -190,15 +206,15 @@ class SuggestionsCacheTest {
 
             // Write with first cache instance
             val cache1 = testCacheWithTempDir()
-            cache1.put(userId, lib1, BaseItemKind.MOVIE, ids1)
-            cache1.put(userId, lib2, BaseItemKind.SERIES, ids2)
+            cache1.put(serverId, userId, lib1, BaseItemKind.MOVIE, ids1)
+            cache1.put(serverId, userId, lib2, BaseItemKind.SERIES, ids2)
 
             // Read with fresh cache instance (empty memory cache, reads from disk)
             val cache2 = testCacheWithTempDir()
             assertTrue(memoryCacheOf(cache2).isEmpty())
 
-            val loaded1 = cache2.get(userId, lib1, BaseItemKind.MOVIE)
-            val loaded2 = cache2.get(userId, lib2, BaseItemKind.SERIES)
+            val loaded1 = cache2.get(serverId, userId, lib1, BaseItemKind.MOVIE)
+            val loaded2 = cache2.get(serverId, userId, lib2, BaseItemKind.SERIES)
 
             assertNotNull(loaded1)
             assertNotNull(loaded2)
@@ -217,11 +233,11 @@ class SuggestionsCacheTest {
             val user1Ids = listOf(UUID.randomUUID())
             val user2Ids = List(2) { UUID.randomUUID() }
 
-            cache.put(user1, libraryId, BaseItemKind.MOVIE, user1Ids)
-            cache.put(user2, libraryId, BaseItemKind.MOVIE, user2Ids)
+            cache.put(serverId, user1, libraryId, BaseItemKind.MOVIE, user1Ids)
+            cache.put(serverId, user2, libraryId, BaseItemKind.MOVIE, user2Ids)
 
-            val loadedUser1 = cache.get(user1, libraryId, BaseItemKind.MOVIE)
-            val loadedUser2 = cache.get(user2, libraryId, BaseItemKind.MOVIE)
+            val loadedUser1 = cache.get(serverId, user1, libraryId, BaseItemKind.MOVIE)
+            val loadedUser2 = cache.get(serverId, user2, libraryId, BaseItemKind.MOVIE)
 
             assertNotNull(loadedUser1)
             assertNotNull(loadedUser2)

@@ -38,6 +38,7 @@ import kotlin.time.Duration.Companion.minutes
 class SuggestionsSchedulerServiceTest {
     @get:Rule val instantTaskExecutorRule = InstantTaskExecutorRule()
     private val testDispatcher = StandardTestDispatcher()
+    private val fixtureServerId = UUID.randomUUID()
     private val currentUser = MutableStateFlow<CurrentUser?>(null)
     private val mockActivity = mockk<AppCompatActivity>(relaxed = true)
     private val mockServerRepository = mockk<ServerRepository>(relaxed = true)
@@ -79,8 +80,8 @@ class SuggestionsSchedulerServiceTest {
             createService()
             currentUser.value =
                 CurrentUser(
-                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = UUID.randomUUID(), accessToken = "token"),
-                    server = JellyfinServer(id = UUID.randomUUID(), name = "Server", url = "http://localhost", version = null),
+                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = fixtureServerId, accessToken = "token"),
+                    server = JellyfinServer(id = fixtureServerId, name = "Server", url = "http://localhost", version = null),
                 )
             advanceUntilIdle()
             verify { mockWorkManager.enqueueUniquePeriodicWork(SuggestionsWorker.WORK_NAME, any(), any()) }
@@ -93,8 +94,8 @@ class SuggestionsSchedulerServiceTest {
             createService()
             currentUser.value =
                 CurrentUser(
-                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = UUID.randomUUID(), accessToken = "token"),
-                    server = JellyfinServer(id = UUID.randomUUID(), name = "Server", url = "http://localhost", version = null),
+                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = fixtureServerId, accessToken = "token"),
+                    server = JellyfinServer(id = fixtureServerId, name = "Server", url = "http://localhost", version = null),
                 )
             advanceUntilIdle()
             currentUser.value = null
@@ -118,8 +119,8 @@ class SuggestionsSchedulerServiceTest {
             createService()
             currentUser.value =
                 CurrentUser(
-                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = UUID.randomUUID(), accessToken = "token"),
-                    server = JellyfinServer(id = UUID.randomUUID(), name = "Server", url = "http://localhost", version = null),
+                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = fixtureServerId, accessToken = "token"),
+                    server = JellyfinServer(id = fixtureServerId, name = "Server", url = "http://localhost", version = null),
                 )
             advanceUntilIdle()
 
@@ -148,8 +149,8 @@ class SuggestionsSchedulerServiceTest {
             createService()
             currentUser.value =
                 CurrentUser(
-                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = UUID.randomUUID(), accessToken = "token"),
-                    server = JellyfinServer(id = UUID.randomUUID(), name = "Server", url = "http://localhost", version = null),
+                    user = JellyfinUser(id = UUID.randomUUID(), name = "User", serverId = fixtureServerId, accessToken = "token"),
+                    server = JellyfinServer(id = fixtureServerId, name = "Server", url = "http://localhost", version = null),
                 )
             advanceUntilIdle()
 
@@ -163,17 +164,50 @@ class SuggestionsSchedulerServiceTest {
             val userId = UUID.randomUUID()
             val workInfo = mockk<androidx.work.WorkInfo>()
             every { workInfo.state } returns androidx.work.WorkInfo.State.ENQUEUED
-            every { workInfo.tags } returns setOf("user:$userId")
+            val serverId = UUID.randomUUID()
+            every { workInfo.tags } returns setOf("user:$userId", "server:$serverId")
             mockWorkInfos(listOf(workInfo))
 
             createService()
             currentUser.value =
                 CurrentUser(
-                    user = JellyfinUser(id = userId, name = "User", serverId = UUID.randomUUID(), accessToken = "token"),
-                    server = JellyfinServer(id = UUID.randomUUID(), name = "Server", url = "http://localhost", version = null),
+                    user = JellyfinUser(id = userId, name = "User", serverId = serverId, accessToken = "token"),
+                    server = JellyfinServer(id = serverId, name = "Server", url = "http://localhost", version = null),
                 )
             advanceUntilIdle()
 
             verify(exactly = 0) { mockWorkManager.enqueueUniquePeriodicWork(any(), any(), any()) }
+        }
+
+    @Test
+    fun sameUserMovesServersThenSignsOut() =
+        runTest(testDispatcher) {
+            val first =
+                dev.aldoborrero.peke.test
+                    .currentUser()
+            val a = first.copy(user = first.user.copy(serverId = first.server.id))
+            val server = a.server.copy(id = UUID.randomUUID())
+            val b = CurrentUser(server, a.user.copy(serverId = server.id))
+            val active = mockk<androidx.work.WorkInfo>()
+            every { active.state } returns androidx.work.WorkInfo.State.ENQUEUED
+            every { active.tags } returns setOf("user:${a.user.id}", "server:${a.server.id}")
+            mockWorkInfos(listOf(active))
+            currentUser.value = a
+            createService()
+            advanceUntilIdle()
+            currentUser.value = b
+            advanceUntilIdle()
+            currentUser.value = null
+            advanceUntilIdle()
+            val request = slot<PeriodicWorkRequest>()
+            io.mockk.verifyOrder {
+                mockWorkManager.enqueueUniquePeriodicWork(SuggestionsWorker.WORK_NAME, any(), capture(request))
+                mockWorkManager.cancelUniqueWork(SuggestionsWorker.WORK_NAME)
+            }
+            assertEquals(
+                server.id.toString(),
+                request.captured.workSpec.input
+                    .getString(SuggestionsWorker.PARAM_SERVER_ID),
+            )
         }
 }

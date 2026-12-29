@@ -14,11 +14,11 @@ import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
@@ -41,7 +41,7 @@ sealed interface SuggestionsResource {
 class SuggestionService
     @Inject
     constructor(
-        private val api: ApiClient,
+        private val sessions: WorkerSessions,
         private val serverRepository: ServerRepository,
         private val cache: SuggestionsCache,
         private val workManager: WorkManager,
@@ -54,9 +54,13 @@ class SuggestionService
             return serverRepository.currentUserFlow
                 .flatMapLatest { user ->
                     val userId = user?.id ?: return@flatMapLatest flowOf(SuggestionsResource.Empty)
-                    val cachedSuggestions = cache.get(userId, parentId, itemKind)
+                    val session =
+                        sessions.open(user.serverId, userId, allowRestore = false)
+                            ?: return@flatMapLatest flowOf(SuggestionsResource.Empty)
+                    val cachedSuggestions = cache.get(user.serverId, userId, parentId, itemKind)
+                    if (!session.isCurrent()) return@flatMapLatest flowOf(SuggestionsResource.Empty)
                     if (cachedSuggestions == null) {
-                        val workName = SuggestionsWorker.getOnDemandWorkName(userId, parentId, itemKind)
+                        val workName = SuggestionsWorker.getOnDemandWorkName(user.serverId, userId, parentId, itemKind)
                         Timber.d(
                             "No cached suggestions for parent=%s kind=%s; scheduling one-time suggestions refresh",
                             parentId,
@@ -66,14 +70,14 @@ class SuggestionService
                         workManager
                             .getWorkInfosForUniqueWorkFlow(workName)
                             .map { workInfos ->
-                                cache.get(userId, parentId, itemKind)?.let {
+                                cache.get(user.serverId, userId, parentId, itemKind)?.let {
                                     Timber.d(
                                         "Loaded cached suggestions after work update for parent=%s kind=%s count=%d",
                                         parentId,
                                         itemKind,
                                         it.ids.size,
                                     )
-                                    return@map it.toResource(parentId, itemKind)
+                                    return@map it.toResource(session, parentId, itemKind)
                                 }
                                 val states = workInfos.map { it.state }.distinct()
                                 Timber.v(
@@ -96,10 +100,10 @@ class SuggestionService
                             cachedSuggestions.ids.size,
                         )
                         flow {
-                            emit(cachedSuggestions.toResource(parentId, itemKind))
+                            emit(cachedSuggestions.toResource(session, parentId, itemKind))
                         }
                     }
-                }
+                }.buffer(0)
         }
 
         private fun enqueueSuggestionsWork(
@@ -123,7 +127,7 @@ class SuggestionService
                             SuggestionsWorker.PARAM_PARENT_ID to parentId.toString(),
                             SuggestionsWorker.PARAM_ITEM_KIND to itemKind.serialName,
                         ),
-                    ).addTag(SuggestionsWorker.getOnDemandWorkTag(user.id, parentId, itemKind))
+                    ).addTag(SuggestionsWorker.getOnDemandWorkTag(user.serverId, user.id, parentId, itemKind))
                     .build()
 
             workManager.enqueueUniqueWork(
@@ -139,6 +143,7 @@ class SuggestionService
         }
 
         private suspend fun CachedSuggestions.toResource(
+            session: WorkerSession,
             parentId: UUID,
             itemKind: BaseItemKind,
         ): SuggestionsResource {
@@ -147,16 +152,17 @@ class SuggestionService
                 return SuggestionsResource.Empty
             }
             return try {
-                SuggestionsResource.Success(fetchItemsByIds(ids, itemKind))
+                SuggestionsResource.Success(fetchItemsByIds(session, ids, itemKind))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Timber.e(e, "Failed to fetch items")
+                Timber.w("Failed to fetch items")
                 SuggestionsResource.Empty
             }
         }
 
         private suspend fun fetchItemsByIds(
+            session: WorkerSession,
             ids: List<UUID>,
             itemKind: BaseItemKind,
         ): List<BaseItem> {
@@ -166,9 +172,11 @@ class SuggestionService
                     ids = ids,
                     fields = listOf(ItemFields.PRIMARY_IMAGE_ASPECT_RATIO, ItemFields.OVERVIEW),
                 )
-            return GetItemsRequestHandler
-                .execute(api, request)
-                .content.items
-                .map { BaseItem.from(it, api, isSeries) }
+            return session.request { api ->
+                GetItemsRequestHandler
+                    .execute(api, request)
+                    .content.items
+                    .map { BaseItem.from(it, api, isSeries) }
+            }
         }
     }

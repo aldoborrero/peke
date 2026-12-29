@@ -4,11 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
-import dev.aldoborrero.peke.data.CurrentUser
-import dev.aldoborrero.peke.data.RestoredSession
-import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.preferences.AppPreferences
-import dev.aldoborrero.peke.test.currentUser
 import dev.aldoborrero.peke.util.GetItemsRequestHandler
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -16,7 +12,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
@@ -37,7 +32,7 @@ class SuggestionsWorkerTest {
     private val testUserId = UUID.randomUUID()
     private val testServerId = UUID.randomUUID()
     private val mockWorkerParams = mockk<WorkerParameters>(relaxed = true)
-    private val mockServerRepository = mockk<ServerRepository>(relaxed = true)
+    private val sessions = mockk<WorkerSessions>()
     private val mockPreferences = mockk<DataStore<AppPreferences>>(relaxed = true)
     private val mockApi = mockk<ApiClient>(relaxed = true)
     private val mockCache = mockk<SuggestionsCache>(relaxed = true)
@@ -46,9 +41,8 @@ class SuggestionsWorkerTest {
     @Before
     fun setUp() {
         every { mockApi.userViewsApi } returns mockUserViewsApi
-        every { mockApi.baseUrl } returns "http://localhost"
-        every { mockApi.accessToken } returns "test-token"
-        coEvery { mockCache.get(any(), any(), any()) } returns null
+        coEvery { sessions.open(testServerId, testUserId) } returns WorkerSession(testServerId, testUserId, mockApi) { true }
+        coEvery { mockCache.get(any(), any(), any(), any()) } returns null
     }
 
     @After
@@ -73,9 +67,8 @@ class SuggestionsWorkerTest {
         return SuggestionsWorker(
             context = mockk(relaxed = true),
             workerParams = mockWorkerParams,
-            serverRepository = mockServerRepository,
+            sessions = sessions,
             preferences = mockPreferences,
-            api = mockApi,
             cache = mockCache,
         )
     }
@@ -108,24 +101,55 @@ class SuggestionsWorkerTest {
         }
 
     @Test
-    fun restores_session_when_api_not_configured() =
+    fun logoutDuringPeriodicViewReadStopsLibraryRequests() =
         runTest {
-            every { mockApi.baseUrl } returns null
-            every { mockApi.accessToken } returns null
-            val mockUser = mockk<CurrentUser>()
-            var restored = false
-            every { mockServerRepository.current } answers { MutableStateFlow(if (restored) mockUser else null) }
-            coEvery { mockServerRepository.restoreLastSession() } coAnswers {
-                restored = true
-                RestoredSession.Success(currentUser())
-            }
+            var active = true
+            coEvery { sessions.open(testServerId, testUserId) } returns WorkerSession(testServerId, testUserId, mockApi) { active }
             every { mockPreferences.data } returns flowOf(mockPrefs())
-            coEvery { mockUserViewsApi.getUserViews(userId = testUserId) } returns mockQueryResult()
+            val view = mockk<BaseItemDto>(relaxed = true) { every { collectionType } returns CollectionType.MOVIES }
+            coEvery { mockUserViewsApi.getUserViews(userId = testUserId) } answers {
+                active = false
+                mockQueryResult(listOf(view))
+            }
+            mockkObject(GetItemsRequestHandler)
+            assertEquals(ListenableWorker.Result.failure(), createWorker().doWork())
+            coVerify(exactly = 0) { GetItemsRequestHandler.execute(any(), any()) }
+        }
 
-            val result = createWorker().doWork()
+    @Test(expected = kotlinx.coroutines.CancellationException::class)
+    fun cancellationIsNotConvertedToFailureOrRetry() =
+        runTest {
+            every { mockPreferences.data } returns flowOf(mockPrefs())
+            coEvery { mockUserViewsApi.getUserViews(userId = testUserId) } throws kotlinx.coroutines.CancellationException()
+            createWorker().doWork()
+            Unit
+        }
 
-            coVerify { mockServerRepository.restoreLastSession() }
-            assertEquals(ListenableWorker.Result.success(), result)
+    @Test
+    fun staleWorkDoesNotFetchViewsOrItems() =
+        runTest {
+            coEvery { sessions.open(testServerId, testUserId) } returns null
+            assertEquals(ListenableWorker.Result.failure(), createWorker().doWork())
+            val oneShot = createWorker(parentId = UUID.randomUUID(), itemKind = BaseItemKind.MOVIE)
+            assertEquals(ListenableWorker.Result.failure(), oneShot.doWork())
+            coVerify(exactly = 0) { mockUserViewsApi.getUserViews(userId = any()) }
+        }
+
+    @Test
+    fun switchDuringHistoryStopsFollowUpAndCacheWrite() =
+        runTest {
+            var active = true
+            coEvery { sessions.open(testServerId, testUserId) } returns WorkerSession(testServerId, testUserId, mockApi) { active }
+            every { mockPreferences.data } returns flowOf(mockPrefs())
+            mockkObject(GetItemsRequestHandler)
+            coEvery { GetItemsRequestHandler.execute(mockApi, any()) } answers {
+                active = false
+                mockQueryResult()
+            }
+            val worker = createWorker(parentId = UUID.randomUUID(), itemKind = BaseItemKind.MOVIE)
+            assertEquals(ListenableWorker.Result.failure(), worker.doWork())
+            coVerify(exactly = 1) { GetItemsRequestHandler.execute(mockApi, any()) }
+            coVerify(exactly = 0) { mockCache.put(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -140,7 +164,7 @@ class SuggestionsWorkerTest {
 
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify(exactly = 0) { mockUserViewsApi.getUserViews(userId = any()) }
-            coVerify { mockCache.put(testUserId, parentId, BaseItemKind.MOVIE, emptyList()) }
+            coVerify { mockCache.put(testServerId, testUserId, parentId, BaseItemKind.MOVIE, emptyList()) }
         }
 
     @Test
@@ -164,7 +188,7 @@ class SuggestionsWorkerTest {
                 val result = createWorker().doWork()
 
                 assertEquals(ListenableWorker.Result.success(), result)
-                coVerify { mockCache.put(testUserId, viewId, itemKind, any()) }
+                coVerify { mockCache.put(testServerId, testUserId, viewId, itemKind, any()) }
             }
         }
 
@@ -185,7 +209,7 @@ class SuggestionsWorkerTest {
             val result = createWorker().doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            coVerify { mockCache.put(testUserId, viewId, BaseItemKind.MOVIE, emptyList()) }
+            coVerify { mockCache.put(testServerId, testUserId, viewId, BaseItemKind.MOVIE, emptyList()) }
         }
 
     @Test
@@ -202,7 +226,7 @@ class SuggestionsWorkerTest {
             val result = createWorker().doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            coVerify(exactly = 0) { mockCache.put(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { mockCache.put(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -243,7 +267,7 @@ class SuggestionsWorkerTest {
             val result = createWorker().doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            coVerify { mockCache.put(testUserId, viewId, BaseItemKind.MOVIE, any()) }
+            coVerify { mockCache.put(testServerId, testUserId, viewId, BaseItemKind.MOVIE, any()) }
         }
 
     @Test
@@ -281,7 +305,7 @@ class SuggestionsWorkerTest {
             val result = createWorker().doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            coVerify { mockCache.put(testUserId, viewId, BaseItemKind.MOVIE, any()) }
+            coVerify { mockCache.put(testServerId, testUserId, viewId, BaseItemKind.MOVIE, any()) }
         }
 
     @Test

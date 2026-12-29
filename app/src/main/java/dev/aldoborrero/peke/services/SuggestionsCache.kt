@@ -8,6 +8,7 @@ import com.mayakapps.kache.ObjectKache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.ui.toServerString
 import dev.aldoborrero.peke.util.PekeDispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,18 +48,20 @@ class SuggestionsCache
             }
 
         private fun cacheKey(
+            serverId: UUID,
             userId: UUID,
             libraryId: UUID,
             itemKind: BaseItemKind,
-        ) = "${userId.toServerString()}_${libraryId.toServerString()}_${itemKind.serialName}"
+        ) = "${serverId.toServerString()}_${userId.toServerString()}_${libraryId.toServerString()}_${itemKind.serialName}"
 
         @OptIn(ExperimentalSerializationApi::class)
         suspend fun get(
+            serverId: UUID,
             userId: UUID,
             libraryId: UUID,
             itemKind: BaseItemKind,
         ): CachedSuggestions? {
-            val key = cacheKey(userId, libraryId, itemKind)
+            val key = cacheKey(serverId, userId, libraryId, itemKind)
             return memoryCache.getOrPut(key) {
                 mutex.withLock {
                     try {
@@ -70,6 +73,8 @@ class SuggestionsCache
                         cacheFile.inputStream().use {
                             json.decodeFromStream<CachedSuggestions>(it)
                         }
+                    } catch (ex: CancellationException) {
+                        throw ex
                     } catch (ex: Exception) {
                         Timber.e(ex, "Exception reading from disk cache")
                         null
@@ -80,12 +85,13 @@ class SuggestionsCache
 
         @OptIn(ExperimentalSerializationApi::class)
         suspend fun put(
+            serverId: UUID,
             userId: UUID,
             libraryId: UUID,
             itemKind: BaseItemKind,
             ids: List<UUID>,
         ) {
-            val key = cacheKey(userId, libraryId, itemKind)
+            val key = cacheKey(serverId, userId, libraryId, itemKind)
             val suggestions = CachedSuggestions(ids)
             memoryCache.put(key, suggestions)
             try {
@@ -95,6 +101,8 @@ class SuggestionsCache
                         json.encodeToStream(suggestions, it)
                     }
                 }
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 Timber.e(ex, "Exception writing to disk cache")
             }

@@ -24,33 +24,44 @@ class DisplayPreferencesService
             userId: UUID,
             displayPreferencesId: String = DEFAULT_DISPLAY_PREF_ID,
             client: String = DEFAULT_CLIENT,
-        ) = api.displayPreferencesApi
-            .getDisplayPreferences(
-                userId = userId,
-                displayPreferencesId = displayPreferencesId,
-                client = client,
-            ).content
+            session: WorkerSession? = null,
+        ) = withClient(session) { clientApi ->
+            clientApi.displayPreferencesApi
+                .getDisplayPreferences(
+                    userId = userId,
+                    displayPreferencesId = displayPreferencesId,
+                    client = client,
+                ).content
+        }
 
         suspend fun updateDisplayPreferences(
             userId: UUID,
             displayPreferencesId: String = DEFAULT_DISPLAY_PREF_ID,
             client: String = DEFAULT_CLIENT,
+            session: WorkerSession? = null,
             block: MutableMap<String, String?>.() -> Unit,
         ) {
             mutex.withLock {
-                val current = getDisplayPreferences(userId, DEFAULT_DISPLAY_PREF_ID)
+                val current = getDisplayPreferences(userId, DEFAULT_DISPLAY_PREF_ID, session = session)
                 val customPrefs =
                     current.customPrefs.toMutableMap().apply {
                         block.invoke(this)
                     }
-                api.displayPreferencesApi.updateDisplayPreferences(
-                    displayPreferencesId = displayPreferencesId,
-                    userId = userId,
-                    client = client,
-                    data = current.copy(customPrefs = customPrefs),
-                )
+                withClient(session) { clientApi ->
+                    clientApi.displayPreferencesApi.updateDisplayPreferences(
+                        displayPreferencesId = displayPreferencesId,
+                        userId = userId,
+                        client = client,
+                        data = current.copy(customPrefs = customPrefs),
+                    )
+                }
             }
         }
+
+        private suspend fun <T> withClient(
+            session: WorkerSession?,
+            block: suspend (ApiClient) -> T,
+        ): T = if (session == null) block(api) else session.request(block)
 
         companion object {
             const val DEFAULT_DISPLAY_PREF_ID = "default"
