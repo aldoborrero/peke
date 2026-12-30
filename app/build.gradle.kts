@@ -75,9 +75,11 @@ val gitTags =
         .standardOutput.asText
         .get()
 
+val stableTag = Regex("""v[0-9]+\.[0-9]+\.[0-9]+""")
+val describePattern = providers.gradleProperty("peke.releaseTag").getOrElse("v*")
 val gitDescribe =
     providers
-        .exec { commandLine("git", "describe", "--tags", "--long", "--match=v*") }
+        .exec { commandLine("git", "describe", "--tags", "--long", "--match=$describePattern") }
         .standardOutput.asText
         .getOrElse("v0.0.0")
 
@@ -102,12 +104,12 @@ configure<ApplicationExtension> {
         applicationId = "dev.aldoborrero.peke"
         minSdk = libs.versions.minSdk.getInt()
         targetSdk = libs.versions.targetSdk.getInt()
-        // F-Droid passes -Ppeke.versionCode, one per ABI (fdroid/README.md); every other build counts the v* tags
+        // F-Droid passes -Ppeke.versionCode, one per ABI (fdroid/README.md); previews share the last stable code
         versionCode =
             providers
                 .gradleProperty("peke.versionCode")
                 .map { it.toInt() }
-                .getOrElse(gitTags.lines().count { it.isNotBlank() }.coerceAtLeast(1))
+                .getOrElse(gitTags.lines().count { stableTag.matches(it) }.coerceAtLeast(1))
         versionName = gitDescribe.trim().removePrefix("v").ifBlank { "0.0.0" }
         testInstrumentationRunner = "dev.aldoborrero.peke.test.PekeTestRunner"
 

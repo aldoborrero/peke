@@ -1,0 +1,3 @@
+Cambia las normas de cada niño con el mando: tiempo, descansos, reproducción automática y búsqueda. Consulta cuánto ha visto hoy y, si el plugin lo permite, durante los últimos siete días.
+
+El límite de episodios cuenta desde el primero, aunque se use el mando. Mejoran el audio multicanal y la TV en directo. Peke ya no permite borrar vídeos del servidor.

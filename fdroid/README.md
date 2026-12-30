@@ -36,7 +36,7 @@ dependencies come from srclibs like [mpv-android](https://gitlab.com/fdroid/fdro
 The two Gradle properties only exist for F-Droid; without them a build is the same as before:
 
 - `peke.versionCode` replaces the tag count. F-Droid needs a different versionCode per ABI: the recipe uses
-  `10 × tags + ABI` (1 armeabi-v7a, 2 arm64-v8a, 3 x86_64), so v0.2.0, the second tag, is 21, 22 and 23. These codes
+  `10 × stable tags + ABI` (1 armeabi-v7a, 2 arm64-v8a, 3 x86_64), so v0.2.0, the second tag, is 21, 22 and 23. These codes
   are higher than the GitHub releases' codes, but the F-Droid APKs are signed with F-Droid's key, so neither installs
   over the other anyway.
 - `peke.updateChecker=false` turns off the in-app updater, which downloads APKs from GitHub releases. F-Droid doesn't
@@ -101,7 +101,7 @@ building without the GitHub Packages token. One entry takes 7 to 11 minutes on 3
 
 ## Releasing a new version
 
-For each release tag `vX.Y.Z`, with N the number of `v*` tags up to and including it:
+For each release tag `vX.Y.Z`, with N the number of stable `vX.Y.Z` tags up to and including it (exclude betas and RCs):
 
 1. Add `fastlane/metadata/android/{en-US,es-ES}/changelogs/{10N+1,10N+2,10N+3}.txt` (under 500 characters) before
    tagging.

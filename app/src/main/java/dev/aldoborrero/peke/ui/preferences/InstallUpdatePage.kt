@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,12 +58,12 @@ import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.aldoborrero.peke.R
+import dev.aldoborrero.peke.preferences.UpdateChannel
 import dev.aldoborrero.peke.preferences.UserPreferences
 import dev.aldoborrero.peke.services.DownloadCallback
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.Release
 import dev.aldoborrero.peke.services.UpdateChecker
-import dev.aldoborrero.peke.ui.OneTimeLaunchedEffect
 import dev.aldoborrero.peke.ui.PreviewTvSpec
 import dev.aldoborrero.peke.ui.components.BasicDialog
 import dev.aldoborrero.peke.ui.components.ErrorMessage
@@ -107,23 +108,28 @@ class UpdateViewModel
 
         val currentVersion = updater.getInstalledVersion()
 
-        fun init() {
-            _state.update { it.copy(loading = LoadingState.Loading) }
-            viewModelScope.launchIO {
-                try {
-                    val release = updater.getLatestRelease()
-                    _state.update {
-                        it.copy(
-                            loading = LoadingState.Success,
-                            release = release,
-                            contentLength = -1L,
-                        )
+        private var checkJob: Job? = null
+
+        fun refresh(
+            channel: UpdateChannel,
+            check: Boolean = true,
+        ) {
+            checkJob?.cancel()
+            _state.value = InstallUpdateState(channel = channel)
+            if (!check || !UpdateChecker.ACTIVE) return
+            checkJob =
+                viewModelScope.launch {
+                    _state.update { it.copy(loading = LoadingState.Loading) }
+                    try {
+                        val release = updater.getUpdate(channel)
+                        _state.update { it.copy(loading = LoadingState.Success, release = release) }
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.e(ex, "Error fetching the latest release")
+                        _state.update { it.copy(loading = LoadingState.Error(ex)) }
                     }
-                } catch (ex: Exception) {
-                    Timber.e(ex, "Error fetching the latest release")
-                    _state.update { it.copy(loading = LoadingState.Error(ex)) }
                 }
-            }
         }
 
         private var downloadJob: Job? = null
@@ -168,6 +174,7 @@ class UpdateViewModel
     }
 
 data class InstallUpdateState(
+    val channel: UpdateChannel = UpdateChannel.STABLE,
     val loading: LoadingState = LoadingState.Pending,
     val downloading: Boolean = false,
     val release: Release? = null,
@@ -180,7 +187,9 @@ fun InstallUpdatePage(
     modifier: Modifier = Modifier,
     viewModel: UpdateViewModel = hiltViewModel(),
 ) {
-    OneTimeLaunchedEffect { viewModel.init() }
+    if (!UpdateChecker.ACTIVE) return
+    val channel = preferences.appPreferences.updateChannel
+    LaunchedEffect(channel) { viewModel.refresh(channel) }
 
     val state by viewModel.state.collectAsState()
     var permissions by remember { mutableStateOf(viewModel.updater.hasPermissions()) }
@@ -206,7 +215,7 @@ fun InstallUpdatePage(
         }
 
         LoadingState.Success -> {
-            val release = state.release
+            val release = state.release?.takeIf { state.channel == channel }
             if (release != null) {
                 InstallUpdatePageContent(
                     currentVersion = viewModel.currentVersion,
@@ -225,7 +234,7 @@ fun InstallUpdatePage(
                 )
             } else {
                 Text(
-                    text = "No release found! Check the update URL.",
+                    text = stringResource(R.string.no_update_available),
                 )
             }
             if (state.downloading) {

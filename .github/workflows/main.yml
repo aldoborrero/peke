@@ -72,7 +72,7 @@ jobs:
           find app/build/outputs/apk -name '*.apk' -print0 |
             while IFS= read -r -d '' line; do
               # Peke-release-0.2.9-62-g5c12e03-16-arm64-v8a.apk => Peke-release-arm64-v8a.apk
-              short_name="$(echo "$line" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[a-fA-F0-9]+-[0-9]+//')"
+              short_name="$(echo "$line" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?-[0-9]+-g[a-fA-F0-9]+-[0-9]+//')"
               echo "$line => $short_name"
               cp "$line" "$short_name"
             done
@@ -100,7 +100,7 @@ jobs:
           # shellcheck disable=SC2016
           echo '### `${{ env.BRANCH_NAME }}` development build
 
-          This pre-release tracks the development build of Peke for Jellyfin from the `${{ env.BRANCH_NAME }}` unstable branch. Install it by sideloading; the in-app updater only follows stable releases.
+          This pre-release tracks the development build of Peke for Jellyfin from the `${{ env.BRANCH_NAME }}` unstable branch. The Development update channel follows main only. Sideload branch builds and the first build on versions without a channel selector.
 
           See https://github.com/aldoborrero/peke/releases/latest for the latest stable release.
 

@@ -368,7 +368,7 @@ class MainActivity : AppCompatActivity() {
             val grownUp = (tvState == TvState.NotSetUp || tvState is TvState.InSetup) && !kidsModeService.isActive
             if (UpdateChecker.ACTIVE && appPreferences.autoCheckForUpdates && grownUp) {
                 try {
-                    updateChecker.maybeShowUpdateToast()
+                    updateChecker.maybeShowUpdateToast(appPreferences.updateChannel)
                 } catch (ex: Exception) {
                     Timber.w(
                         ex,

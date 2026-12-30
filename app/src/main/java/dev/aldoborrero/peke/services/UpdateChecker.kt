@@ -18,6 +18,7 @@ import androidx.preference.PreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.BuildConfig
 import dev.aldoborrero.peke.R
+import dev.aldoborrero.peke.preferences.UpdateChannel
 import dev.aldoborrero.peke.services.UpdateChecker.Companion.ASSET_NAME
 import dev.aldoborrero.peke.services.hilt.StandardOkHttpClient
 import dev.aldoborrero.peke.ui.isNotNullOrBlank
@@ -29,10 +30,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -60,11 +60,9 @@ class UpdateChecker
             const val ASSET_NAME = "Peke"
             const val APK_NAME = "$ASSET_NAME.apk"
 
-            private const val LATEST_RELEASE_URL = "https://api.github.com/repos/aldoborrero/peke/releases/latest"
+            private const val RELEASES = "https://api.github.com/repos/aldoborrero/peke/releases"
 
             private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
-
-            private val NOTE_REGEX = Regex("<!-- app-note:(.+) -->")
 
             val ACTIVE = BuildConfig.UPDATING_ENABLED
         }
@@ -74,7 +72,8 @@ class UpdateChecker
          *
          * This is safe to call many times because it will only show the toast at most once every 12 hours
          */
-        suspend fun maybeShowUpdateToast(showNegativeToast: Boolean = false) {
+        suspend fun maybeShowUpdateToast(channel: UpdateChannel) {
+            if (!ACTIVE) return
             val pref = PreferenceManager.getDefaultSharedPreferences(context)
             val now = Date()
             val lastUpdateCheckThreshold =
@@ -88,34 +87,10 @@ class UpdateChecker
                 )
             val timeSince = (now.time - lastUpdateCheck).milliseconds
             Timber.v("Last successful update check was $timeSince ago")
-            val installedVersion = getInstalledVersion()
-            val latestRelease = getLatestRelease()
-            if (latestRelease != null && latestRelease.version.isGreaterThan(installedVersion)) {
-                Timber.v("Update available $installedVersion => ${latestRelease.version}")
-                pref.edit {
-                    putLong(context.getString(R.string.pref_key_update_last_check), now.time)
-                }
-                if (lastUpdateCheckThreshold >= timeSince) {
-                    Timber.i(
-                        "Skipping update notification, threshold is $lastUpdateCheckThreshold",
-                    )
-                } else {
-                    showToast(
-                        context,
-                        "Update available: $installedVersion => ${latestRelease.version}!",
-                        Toast.LENGTH_LONG,
-                    )
-                }
-            } else {
-                Timber.v("No update available for $installedVersion")
-                if (showNegativeToast) {
-                    showToast(
-                        context,
-                        "No updates available, $installedVersion is the latest!",
-                        Toast.LENGTH_LONG,
-                    )
-                }
-            }
+            if (timeSince <= lastUpdateCheckThreshold) return
+            val release = getUpdate(channel) ?: return
+            pref.edit { putLong(context.getString(R.string.pref_key_update_last_check), now.time) }
+            showToast(context, "${context.getString(R.string.update_available)}: ${release.version}", Toast.LENGTH_LONG)
         }
 
         /**
@@ -127,68 +102,55 @@ class UpdateChecker
         }
 
         suspend fun getRelease(version: Version): Release? {
-            val url =
-                "https://api.github.com/repos/aldoborrero/peke/releases/tags/v${version.major}.${version.minor}.${version.patch}"
+            if (!ACTIVE) return null
             return withContext(PekeDispatchers.IO) {
-                val request =
-                    Request
-                        .Builder()
-                        .url(url)
-                        .get()
-                        .build()
-                getRelease(request)
+                val rolling = (version.numCommits ?: 0) > 0
+                val tag = if (rolling) "develop" else version.tag
+                val channel = if (rolling) UpdateChannel.DEVELOPMENT else UpdateChannel.BETA
+                fetch("/tags/$tag")
+                    .jsonObject
+                    .readRelease(channel, BuildConfig.DEBUG, Build.SUPPORTED_ABIS.toList())
+                    ?.takeIf { if (rolling) it.version == version else it.version.compareTo(version) == 0 }
             }
         }
 
-        /**
-         * Get the latest released version
-         */
-        suspend fun getLatestRelease(): Release? =
-            withContext(PekeDispatchers.IO) {
-                val request =
-                    Request
-                        .Builder()
-                        .url(LATEST_RELEASE_URL)
-                        .get()
-                        .build()
-                getRelease(request)
-            }
+        suspend fun getUpdate(channel: UpdateChannel): Release? {
+            if (!ACTIVE) return null
+            return withContext(PekeDispatchers.IO) {
+                val installed = getInstalledVersion()
+                val abis = Build.SUPPORTED_ABIS.toList()
 
-        private fun getRelease(request: Request): Release? {
-            return okHttpClient.newCall(request).execute().use {
-                if (it.isSuccessful) {
-                    val result = Json.parseToJsonElement(it.body.string())
-                    val name = result.jsonObject["name"]?.jsonPrimitive?.contentOrNull
-                    val version = Version.tryFromString(name)
-                    val publishedAt =
-                        result.jsonObject["published_at"]?.jsonPrimitive?.contentOrNull
-                    val body = result.jsonObject["body"]?.jsonPrimitive?.contentOrNull
-                    val downloadUrl =
-                        result.jsonObject["assets"]
-                            ?.jsonArray
-                            ?.let { assets -> getDownloadUrl(assets, BuildConfig.DEBUG) }
-                    Timber.v("version=$version, downloadUrl=$downloadUrl")
-                    if (version != null) {
-                        val notes =
-                            if (body.isNotNullOrBlank()) {
-                                NOTE_REGEX
-                                    .findAll(body)
-                                    .map { m ->
-                                        m.groupValues[1]
-                                    }.toList()
-                            } else {
-                                emptyList()
-                            }
-                        return@use Release(version, downloadUrl, publishedAt, body, notes)
-                    } else {
-                        Timber.w("Update version parsing failed. name=$name")
+                fun parse(item: JsonObject) = item.readRelease(channel, BuildConfig.DEBUG, abis)
+                when (channel) {
+                    UpdateChannel.BETA -> {
+                        var best: Release? = null
+                        var page = 1
+                        do {
+                            val items = fetch("?per_page=100&page=${page++}").jsonArray
+                            val candidate =
+                                items
+                                    .filterIsInstance<JsonObject>()
+                                    .mapNotNull(
+                                        ::parse,
+                                    ).newestUpdate(best?.version ?: installed)
+                            if (candidate != null) best = candidate
+                        } while (items.size == 100)
+                        best
                     }
-                } else {
-                    Timber.w("Update check failed ${it.code}: ${it.message}")
+
+                    else -> {
+                        val endpoint = if (channel == UpdateChannel.DEVELOPMENT) "/tags/develop" else "/latest"
+                        listOfNotNull(parse(fetch(endpoint).jsonObject)).newestUpdate(installed)
+                    }
                 }
-                return@use null
             }
         }
+
+        private fun fetch(path: String) =
+            okHttpClient.newCall(Request.Builder().url("$RELEASES$path").build()).execute().use {
+                check(it.isSuccessful) { "Update check failed: HTTP ${it.code}" }
+                Json.parseToJsonElement(it.body.string())
+            }
 
         /**
          * Download and install an update
@@ -199,11 +161,13 @@ class UpdateChecker
             callback: DownloadCallback,
         ) {
             withContext(PekeDispatchers.IO) {
+                check(ACTIVE && release.version > getInstalledVersion())
+                val url = requireNotNull(release.downloadUrl)
                 cleanup()
                 val request =
                     Request
                         .Builder()
-                        .url(release.downloadUrl!!)
+                        .url(url)
                         .get()
                         .build()
                 okHttpClient.newCall(request).execute().use {
@@ -404,33 +368,24 @@ fun getDownloadUrl(
     assets: JsonArray,
     debug: Boolean,
     supportedABIs: List<String> = Build.SUPPORTED_ABIS.toList(),
+    tag: String? = null,
+    build: String? = null,
 ): String? {
-    val abiSuffix = supportedABIs.firstOrNull().let { if (it != null) "-$it" else "" }
-    val releaseSuffix = if (debug) "-debug" else "-release"
-    val preferredNames =
-        buildList {
-            add("$ASSET_NAME${releaseSuffix}$abiSuffix.apk")
-            add("$ASSET_NAME$releaseSuffix.apk")
-            if (!debug) {
-                if (abiSuffix.isNotNullOrBlank()) {
-                    add("$ASSET_NAME$abiSuffix.apk")
-                }
-                add("$ASSET_NAME.apk")
-            }
-        }
-    var preferredAsset: JsonObject? = null
-    outer@ for (name in preferredNames) {
-        for (asset in assets) {
-            val assetName =
-                asset.jsonObject["name"]?.jsonPrimitive?.contentOrNull
-            if (name == assetName) {
-                preferredAsset = asset.jsonObject
-                break@outer
-            }
-        }
+    val variant = if (debug) "debug" else "release"
+    val prefix = "$ASSET_NAME-$variant"
+    val versioned = build?.let { Regex("${Regex.escape(prefix + "-" + it)}-[0-9]+(.*)") }
+    val urls = mutableMapOf<String, String>()
+    for (asset in assets.filterIsInstance<JsonObject>()) {
+        val name = (asset["name"] as? JsonPrimitive)?.content ?: continue
+        val url = (asset["browser_download_url"] as? JsonPrimitive)?.content ?: continue
+        if (tag != null && url != "https://github.com/aldoborrero/peke/releases/download/$tag/$name") continue
+        val key = if (versioned == null) name else prefix + (versioned.matchEntire(name)?.groupValues?.get(1) ?: continue)
+        urls[key] = url
     }
-    return preferredAsset
-        ?.get("browser_download_url")
-        ?.jsonPrimitive
-        ?.contentOrNull
+    for (abi in supportedABIs + "") {
+        val suffix = if (abi.isEmpty()) ".apk" else "-$abi.apk"
+        urls[prefix + suffix]?.let { return it }
+        if (!debug) urls[ASSET_NAME + suffix]?.let { return it }
+    }
+    return null
 }

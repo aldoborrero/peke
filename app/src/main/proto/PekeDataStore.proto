@@ -214,6 +214,12 @@ message ExperimentalPreferences {
   bool prefer_dolby_vision_over_hdr10_plus = 5;
 }
 
+enum UpdateChannel {
+  STABLE = 0;
+  BETA = 1;
+  DEVELOPMENT = 2;
+}
+
 message AppPreferences {
   PlaybackPreferences playback_preferences = 3;
   HomePagePreferences home_page_preferences = 4;
@@ -227,4 +233,5 @@ message AppPreferences {
   reserved 12, 13;
   reserved "photo_preferences", "music_preferences";
   ExperimentalPreferences experimental_preferences = 14;
+  UpdateChannel update_channel = 15;
 }

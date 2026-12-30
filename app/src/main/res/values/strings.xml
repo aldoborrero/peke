@@ -272,6 +272,16 @@
     <string name="app_theme">Theme</string>
     <string name="auto_check_for_updates">Automatically check for updates</string>
     <string name="check_for_updates">Check for updates</string>
+    <string name="update_check_failed">Could not check for updates. Try again.</string>
+    <string name="update_channel">Update channel</string>
+    <string-array name="update_channel_options">
+        <item>Stable</item><item>Beta</item><item>Development</item>
+    </string-array>
+    <string-array name="update_channel_subtitles">
+        <item>Only stable releases. Recommended for everyday use.</item>
+        <item>Stable releases, betas and release candidates.</item>
+        <item>Latest build from main. Features may break.</item>
+    </string-array>
     <string name="combine_continue_next"><![CDATA[Combine Continue Watching & Next Up]]></string>
     <string name="direct_play_pgs">Direct play PGS subtitles</string>
     <string name="downmix_stereo">Always downmix to stereo</string>

@@ -514,6 +514,18 @@ sealed interface AppPreference<Pref, T> {
                 setter = { prefs, _ -> prefs },
             )
 
+        val UpdateChannelPref =
+            AppChoicePreference<AppPreferences, UpdateChannel>(
+                title = R.string.update_channel,
+                defaultValue = UpdateChannel.STABLE,
+                getter = { it.updateChannel },
+                setter = { prefs, value -> prefs.update { updateChannel = value } },
+                displayValues = R.array.update_channel_options,
+                subtitles = R.array.update_channel_subtitles,
+                indexToValue = { UpdateChannel.forNumber(it) ?: UpdateChannel.STABLE },
+                valueToIndex = { if (it == UpdateChannel.UNRECOGNIZED) 0 else it.number },
+            )
+
         val AutoCheckForUpdates =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.auto_check_for_updates,
@@ -1205,6 +1217,7 @@ val advancedPreferences =
                     title = R.string.updates,
                     preferences =
                         listOf(
+                            AppPreference.UpdateChannelPref,
                             AppPreference.AutoCheckForUpdates,
                         ),
                 ),
@@ -1264,12 +1277,15 @@ val pekePreferences =
         PreferenceGroup(
             title = R.string.about,
             preferences =
-                listOf(
-                    AppPreference.InstalledVersion,
-                    AppPreference.Update,
-                    AppPreference.AutoCheckForUpdates,
-                    AppPreference.OssLicenseInfo,
-                ),
+                buildList {
+                    add(AppPreference.InstalledVersion)
+                    if (UpdateChecker.ACTIVE) {
+                        add(AppPreference.Update)
+                        add(AppPreference.UpdateChannelPref)
+                        add(AppPreference.AutoCheckForUpdates)
+                    }
+                    add(AppPreference.OssLicenseInfo)
+                },
         ),
         // Last and on its own, away from everything else
         PreferenceGroup(

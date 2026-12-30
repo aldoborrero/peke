@@ -4,7 +4,7 @@
 
 ### A TV app made only for kids, run by the rules on your Jellyfin server.
 
-**Kids get their own home, picks and channels on the big screen. Grown-ups set the rules once, on the server.**
+**Kids get their own home, picks and channels on the big screen. Grown-ups can change the rules from the TV.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/aldoborrero/peke/main.yml?branch=main&style=flat-square&label=CI)](https://github.com/aldoborrero/peke/actions/workflows/main.yml)
 [![Android TV](https://img.shields.io/badge/Android%20TV-6.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](https://www.android.com/tv/)
@@ -22,13 +22,11 @@ the [Jellyfin Kids](https://github.com/aldoborrero/jellyfin-kids) plugin. A kid 
 home with their own picks, shows and live channels, all reachable with a D-pad remote. When the time a grown-up set
 runs out, Peke stops and tells the kid why.
 
-Grown-ups use Peke only to set the TV up and watch with another Jellyfin client.
+Grown-ups use Peke to set up the TV, manage rules and check viewing time. To watch their own shows, they use
+another Jellyfin client.
 
 Peke is a fork of [Wholphin](https://github.com/damontecres/Wholphin) by damontecres. It keeps Wholphin's player
 and much of its code, and turns it into an app for one audience: kids. Peke is not an official Jellyfin app.
-
-> [!NOTE]
-> Early development. The first release, v0.1.0, is on its way.
 
 ## Install
 
@@ -36,7 +34,8 @@ You need:
 
 - an Android TV, Google TV or Fire TV device running Android 6 or later;
 - a Jellyfin 12.x server with the [Jellyfin Kids](https://github.com/aldoborrero/jellyfin-kids) plugin 0.0.7.0 or
-  later. Without the plugin, Peke only shows the grown-up setup screen and explains what is missing.
+  later. Peke needs the plugin to set up a TV. Some features, including weekly stats and unlimited autoplay,
+  require a plugin version that supports them.
 
 Peke is installed by sideloading:
 
@@ -46,7 +45,15 @@ Peke is installed by sideloading:
    64-bit ones, or `Peke.apk`, which works everywhere and is larger.
 3. Install it with a file manager, the Send files to TV app, or `adb install`.
 
-Peke checks its own GitHub releases for updates, and a grown-up installs them from Settings. Its application id is
+On GitHub builds, a grown-up chooses **Settings → About → Update channel** for this TV:
+
+- **Stable** (default): published stable releases only.
+- **Beta**: stable releases, betas and release candidates, whichever is newer.
+- **Development**: the rolling `develop` build from `main`, not experimental branches.
+
+Changing channels never installs anything or offers an older version. A grown-up confirms each install.
+On v0.2.1 or earlier, sideload the first preview or wait for a stable update with the selector.
+F-Droid manages its own updates. Peke's application id is
 `dev.aldoborrero.peke`, so it installs next to Wholphin or any other Jellyfin client.
 
 ## What it does
@@ -56,7 +63,9 @@ Peke checks its own GitHub releases for updates, and a grown-up installs them fr
 | **A home for each kid** | Picks, favourites, shows and films from the libraries the kid's Jellyfin account allows, plus their live TV channels when a grown-up chose some. |
 | **Only what kids need** | Video only: no music, people or photo pages, no player debug options, no trailers before films and no theme music. Search and voice search appear only for kids allowed to search. |
 | **Screen time from the server** | Daily allowance, time per sitting and breaks are counted by the plugin across every TV in the house. Peke shows the time left, warns before it ends and explains a stop. |
-| **Parent gate** | One household code, typed with the remote's arrows or digits. It opens the kid's settings, adds time, or leaves the kids' side. |
+| **Parent gate** | Enter the household code with the remote's arrows or digits to add time, switch kids or open the grown-up menu. |
+| **Rules and stats** | Choose a kid on this TV to change time limits, autoplay or search. Changes are saved on the server. Check today's viewing time and, with a compatible plugin, the last seven days. |
+| **Episode limits** | A limit of three means three episodes in a row, including the first one. Pausing or using the remote doesn't reset the count. |
 | **Grown-up setup screen** | A grown-up profile opens a short screen: kids settings, Peke's settings, Quick Connect, the user list and licenses. It never opens browsing or playback. |
 | **Direct play first** | ExoPlayer with the FFmpeg and AV1 decoders, and MPV, so most files play without server transcoding. |
 | **English and Spanish** | The whole app, kids' screens included. |
@@ -111,7 +120,9 @@ You can also set `ORG_GRADLE_PROJECT_WholphinExtensionsUsername` and
 decoders; release builds refuse to build without it. CI reads the same values from the repository secrets
 `EXTENSIONS_USERNAME` and `EXTENSIONS_PASSWORD`.
 
-Releases are tagged `vMAJOR.MINOR.PATCH`, and the number of tags is the version code.
+Stable tags (`vMAJOR.MINOR.PATCH`) count towards the GitHub version code. Preview tags such as
+`v0.3.0-beta.1` and `v0.3.0-rc.1` create prerelease drafts and share the last stable code.
+Within a version, the updater orders numbered betas before numbered RCs and then the stable release.
 
 F-Droid builds everything from source, the extensions included, with the recipe in `fdroid/`: see
 [fdroid/README.md](fdroid/README.md).
