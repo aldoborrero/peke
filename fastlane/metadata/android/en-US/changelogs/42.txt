@@ -1,0 +1,3 @@
+Change each kid's rules with the remote: time, breaks, autoplay and search. Check viewing time for today and, if the plugin supports it, the last seven days.
+
+Episode limits count from the first episode, even when using the remote. Multichannel audio and live TV playback have improved. Peke can no longer delete videos from the server.

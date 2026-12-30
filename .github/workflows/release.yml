@@ -25,6 +25,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # Need the tags to build
+      - name: Validate release tag
+        run: |
+          [[ $TAG_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?$ ]]
+          test "$(git describe --tags --exact-match --match="$TAG_NAME")" = "$TAG_NAME"
       - name: Setup
         uses: ./.github/actions/setup
       - name: Build app
@@ -38,7 +42,7 @@ jobs:
           ORG_GRADLE_PROJECT_WholphinExtensionsUsername: "${{ secrets.EXTENSIONS_USERNAME || github.actor }}"
           ORG_GRADLE_PROJECT_WholphinExtensionsPassword: "${{ secrets.EXTENSIONS_PASSWORD || secrets.GITHUB_TOKEN }}"
         run: |
-          ./gradlew clean assembleRelease
+          ./gradlew clean assembleRelease -Ppeke.releaseTag="$TAG_NAME"
       - name: Verify signatures
         run: |
           echo "Verify APK signatures"
@@ -50,7 +54,7 @@ jobs:
           find app/build/outputs/apk -name '*.apk' -print0 |
             while IFS= read -r -d '' line; do
               # Peke-release-0.1.0-0-g5c12e03-1-arm64-v8a.apk => Peke-arm64-v8a.apk, and the universal APK => Peke.apk
-              short_name="$(echo "$line" | sed -E 's/-release-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[a-fA-F0-9]+-[0-9]+//')"
+              short_name="$(echo "$line" | sed -E 's/-release-[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?-0-g[a-fA-F0-9]+-[0-9]+//')"
               echo "$line => $short_name"
               cp "$line" "$short_name"
             done
@@ -69,10 +73,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          shopt -s globstar
-
-          gh release create "${{ env.TAG_NAME }}" \
-            --latest --title "${{ env.TAG_NAME }}" --verify-tag -n "" --draft \
+          flags=(--latest)
+          if [[ $TAG_NAME == *-* ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release create "$TAG_NAME" \
+            "${flags[@]}" --title "$TAG_NAME" --verify-tag -n "" --draft \
             app/build/outputs/apk/release/Peke.apk \
             app/build/outputs/apk/release/Peke-armeabi-v7a.apk \
             app/build/outputs/apk/release/Peke-arm64-v8a.apk \

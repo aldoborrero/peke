@@ -209,6 +209,16 @@
     <string name="ac3_supported">El dispositivo soporta AC3/Dolby Digital</string>
     <string name="auto_check_for_updates">Buscar actualizaciones automáticamente</string>
     <string name="check_for_updates">Buscar actualizaciones</string>
+    <string name="update_check_failed">No se pudieron buscar actualizaciones. Inténtalo de nuevo.</string>
+    <string name="update_channel">Canal de actualizaciones</string>
+    <string-array name="update_channel_options">
+        <item>Estable</item><item>Beta</item><item>Desarrollo</item>
+    </string-array>
+    <string-array name="update_channel_subtitles">
+        <item>Solo versiones estables. Recomendado para el uso diario.</item>
+        <item>Versiones estables, betas y candidatas a publicación.</item>
+        <item>Última compilación de main. Algunas funciones pueden fallar.</item>
+    </string-array>
     <string name="combine_continue_next"><![CDATA[Combinar “Continuar viendo” y “Siguiente”]]></string>
     <string name="direct_play_pgs">Reproducción directa de subtítulos PGS</string>
     <string name="downmix_stereo">Convertir siempre a estéreo</string>

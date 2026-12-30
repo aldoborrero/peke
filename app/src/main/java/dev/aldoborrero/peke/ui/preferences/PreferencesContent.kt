@@ -89,6 +89,7 @@ import dev.aldoborrero.peke.ui.theme.cpx
 import dev.aldoborrero.peke.ui.tryRequestFocus
 import dev.aldoborrero.peke.util.DataLoadingState
 import dev.aldoborrero.peke.util.ExceptionHandler
+import dev.aldoborrero.peke.util.LoadingState
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Locale
@@ -138,19 +139,15 @@ fun PreferencesContent(
     }
 
     val updateState by updateVM.state.collectAsState()
-    val release = updateState.release
-    LaunchedEffect(preferences.autoCheckForUpdates) {
-        if (UpdateChecker.ACTIVE && preferences.autoCheckForUpdates) {
-            updateVM.init()
-        }
+    val channel = preferences.updateChannel
+    val release = updateState.release?.takeIf { updateState.channel == channel }
+    LaunchedEffect(preferences.autoCheckForUpdates, channel) {
+        updateVM.refresh(channel, preferences.autoCheckForUpdates)
     }
 
     val movementSounds = false
     val installedVersion = updateVM.currentVersion
-    val updateAvailable =
-        remember(updateState.release) {
-            updateState.release?.version?.isGreaterThan(installedVersion) ?: false
-        }
+    val updateAvailable = release != null
 
     // A section of Peke's two-column Settings draws only its rows (spec 021 D8)
     val prefList =
@@ -356,34 +353,26 @@ fun PreferencesContent(
                                 AppPreference.Update -> {
                                     ClickPreference(
                                         title =
-                                            if (release != null && updateAvailable) {
-                                                stringResource(R.string.install_update)
-                                            } else if (!preferences.autoCheckForUpdates && release == null) {
-                                                stringResource(R.string.check_for_updates)
-                                            } else {
-                                                stringResource(R.string.no_update_available)
-                                            },
+                                            stringResource(
+                                                when {
+                                                    updateAvailable -> R.string.install_update
+                                                    updateState.loading == LoadingState.Success -> R.string.no_update_available
+                                                    else -> R.string.check_for_updates
+                                                },
+                                            ),
                                         onClick = {
                                             if (movementSounds) playOnClickSound(context)
-                                            if (release != null && updateAvailable) {
-                                                release?.let {
-                                                    viewModel.navigationManager.navigateTo(
-                                                        Destination.UpdateApp,
-                                                    )
-                                                }
-                                            } else {
-                                                updateVM.init()
+                                            if (updateAvailable) {
+                                                viewModel.navigationManager.navigateTo(Destination.UpdateApp)
+                                            } else if (updateState.loading != LoadingState.Loading) {
+                                                updateVM.refresh(channel)
                                             }
                                         },
-                                        onLongClick = {
-                                            if (movementSounds) playOnClickSound(context)
-                                            viewModel.navigationManager.navigateTo(Destination.UpdateApp)
-                                        },
                                         summary =
-                                            if (updateAvailable) {
-                                                release?.version?.toString()
+                                            if (updateState.loading is LoadingState.Error) {
+                                                stringResource(R.string.update_check_failed)
                                             } else {
-                                                null
+                                                release?.version?.toString()
                                             },
                                         interactionSource = interactionSource,
                                         modifier = focusModifier,

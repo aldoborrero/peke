@@ -1,5 +1,6 @@
 package dev.aldoborrero.peke.preferences
 
+import dev.aldoborrero.peke.BuildConfig
 import dev.aldoborrero.peke.R
 import dev.aldoborrero.peke.kids.ui.isGrownUp
 import dev.aldoborrero.peke.ui.preferences.PreferenceGroup
@@ -14,6 +15,25 @@ class PekePreferencesTest {
     /**
      * Everything Settings shows, in all its sections (spec 021 D8)
      */
+    private val updateRows =
+        if (BuildConfig.UPDATING_ENABLED) {
+            arrayOf(AppPreference.Update, AppPreference.UpdateChannelPref, AppPreference.AutoCheckForUpdates)
+        } else {
+            emptyArray()
+        }
+
+    @Test
+    fun channelDefaultsToStableAndSurvivesSerialization() {
+        val old = AppPreferences.parseFrom(byteArrayOf())
+        val pref = AppPreference.UpdateChannelPref
+        assertEquals(UpdateChannel.STABLE, pref.getter(old))
+        assertEquals(0, pref.valueToIndex(UpdateChannel.UNRECOGNIZED))
+        for (channel in listOf(UpdateChannel.STABLE, UpdateChannel.BETA, UpdateChannel.DEVELOPMENT)) {
+            val updated = pref.setter(old, pref.indexToValue(pref.valueToIndex(channel)))
+            assertEquals(channel, AppPreferences.parseFrom(updated.toByteArray()).updateChannel)
+        }
+    }
+
     private val shown = PekeSettingsSection.entries.flatMap { section -> section.groups.flatMap { it.all() } }
 
     @Test
@@ -38,7 +58,7 @@ class PekePreferencesTest {
                 ExperimentalPreference.Enable,
                 ExperimentalPreference.ExperimentalSettings,
                 AppPreference.InstalledVersion,
-                AppPreference.Update,
+                *updateRows,
                 AppPreference.UserInterfaceLanguage,
                 AppPreference.SubtitleStyle,
                 AppPreference.ScreensaverSettings,
@@ -99,8 +119,7 @@ class PekePreferencesTest {
         assertEquals(
             listOf(
                 AppPreference.InstalledVersion,
-                AppPreference.Update,
-                AppPreference.AutoCheckForUpdates,
+                *updateRows,
                 AppPreference.OssLicenseInfo,
             ),
             about,
@@ -142,8 +161,7 @@ class PekePreferencesTest {
                 AppPreference.FfmpegPreference,
                 AppPreference.DecodeAv1,
                 AppPreference.InstalledVersion,
-                AppPreference.Update,
-                AppPreference.AutoCheckForUpdates,
+                *updateRows,
                 AppPreference.OssLicenseInfo,
                 AppPreference.SendAppLogs,
                 AppPreference.SendCrashReports,
