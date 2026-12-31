@@ -24,7 +24,6 @@ import dev.aldoborrero.peke.services.NavDrawerService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.ServerReportService
 import dev.aldoborrero.peke.services.UserPreferencesService
-import dev.aldoborrero.peke.ui.collectLatestIn
 import dev.aldoborrero.peke.ui.combinePair
 import dev.aldoborrero.peke.ui.launchDefault
 import dev.aldoborrero.peke.ui.launchIO
@@ -39,12 +38,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -83,6 +84,7 @@ class HomeViewModel
         private val _state = MutableStateFlow(HomeState.EMPTY)
         val state: StateFlow<HomeState> = _state
 
+        // Replace loads and publish their results on Main, so cancellation cannot race a state write.
         private var dataLoadingJob: Job? = null
 
         /** The libraries the last load used, so a refresh of the watching rows doesn't read them again */
@@ -105,7 +107,7 @@ class HomeViewModel
         init {
             serverRepository.currentUserDtoFlow
                 .combinePair(homeSettingsService.currentSettings)
-                .collectLatestIn(viewModelScope) { (userDto, settings) ->
+                .onEach { (userDto, settings) ->
                     Timber.v(
                         "Got new userDto & settings, userId=%s, settings?=%s",
                         userDto?.id,
@@ -116,40 +118,40 @@ class HomeViewModel
                     if (userDto == null) {
                         Timber.d("UserDto is null")
                         _state.update { HomeState.EMPTY }
-                        return@collectLatestIn
+                        return@onEach
                     }
                     if (settings == HomePageResolvedSettings.EMPTY) {
                         Timber.d("Home settings are empty")
                         _state.update { HomeState.EMPTY }
-                        return@collectLatestIn
+                        return@onEach
                     }
                     if (userDto.id != settings.userId) {
                         Timber.d("User IDs don't match: %s vs %s", userDto?.id, settings.userId)
                         _state.update { HomeState.EMPTY }
-                        return@collectLatestIn
+                        return@onEach
                     }
                     if (state.value.settings.userId != settings.userId) {
                         Timber.d("User changed")
                         _state.update { HomeState.EMPTY }
                     }
                     dataLoadingJob =
-                        viewModelScope.launchIO {
+                        viewModelScope.launch {
                             loadHomeRows(userDto, settings)
                         }
-                }
+                }.launchIn(viewModelScope)
             viewModelScope.launch { refreshLiveAtEnds() }
         }
 
         fun init() {
-            viewModelScope.launchIO {
+            viewModelScope.launch {
                 Timber.d("init HomeViewModel")
                 serverRepository.currentUserDto?.let { userDto ->
                     if (dataLoadingJob?.isActive == false) {
-                        val settings =
-                            homeSettingsService.currentSettings.first { it != HomePageResolvedSettings.EMPTY }
-                        if (userDto.id == settings.userId) {
+                        // The collector starts the load when settings become available.
+                        val settings = homeSettingsService.currentSettings.value
+                        if (settings != HomePageResolvedSettings.EMPTY && userDto.id == settings.userId) {
                             dataLoadingJob =
-                                viewModelScope.launchIO {
+                                viewModelScope.launch {
                                     loadHomeRows(userDto, settings)
                                 }
                         } else {
@@ -186,21 +188,21 @@ class HomeViewModel
             left = false
             val longAway =
                 SystemClock.elapsedRealtime() - leftAt > RELOAD_AFTER.inWholeMilliseconds || leftOn != LocalDate.now()
-            viewModelScope.launchIO {
-                val userDto = serverRepository.currentUserDto ?: return@launchIO
+            viewModelScope.launch {
+                val userDto = serverRepository.currentUserDto ?: return@launch
                 val current = state.value
                 if (current.loadingState != LoadingState.Success || current.settings.userId != userDto.id) {
                     init()
-                    return@launchIO
+                    return@launch
                 }
                 if (longAway) {
                     Timber.d("Back after a long time: reloading the whole home")
                     datePlayedService.invalidateAll()
                     dataLoadingJob?.cancel()
-                    dataLoadingJob = viewModelScope.launchIO { loadHomeRows(userDto, current.settings) }
-                    return@launchIO
+                    dataLoadingJob = viewModelScope.launch { loadHomeRows(userDto, current.settings) }
+                    return@launch
                 }
-                if (dataLoadingJob?.isActive == true) return@launchIO
+                if (dataLoadingJob?.isActive == true) return@launch
                 dataLoadingJob =
                     viewModelScope.launchIO { refreshRows(current, userDto) { isRefreshedOnReturn(it) } }
             }
@@ -224,9 +226,11 @@ class HomeViewModel
                     .map { (index, row) ->
                         async(PekeDispatchers.IO) {
                             val rowData = fetchRow(row, prefs, userDto, libraries, refresh = true)
-                            _state.update { state ->
-                                if (state.settings != current.settings) return@update state
-                                state.copy(homeRows = state.homeRows.toMutableList().apply { set(index, rowData) })
+                            withContext(PekeDispatchers.Main) {
+                                _state.update { state ->
+                                    if (state.settings != current.settings) return@update state
+                                    state.copy(homeRows = state.homeRows.toMutableList().apply { set(index, rowData) })
+                                }
                             }
                         }
                     }.awaitAll()
@@ -387,23 +391,25 @@ class HomeViewModel
             }
         }
 
-        suspend fun loadHomeRows(
+        private suspend fun loadHomeRows(
             userDto: ServerUserConfig,
             settings: HomePageResolvedSettings,
-        ) {
+        ) = coroutineScope {
             Timber.i("Starting loadHomeRows")
             try {
-                val preferences = userPreferencesService.getCurrent()
-                val prefs = preferences.appPreferences.homePagePreferences
-
                 val state = state.value
-
-                // The libraries the settings were built with serve only their first load: a later load of the same
-                // settings comes from a change of the user (their policy, live TV access), so they're read again
-                val libraries =
-                    settings.libraries?.takeIf { state.settings !== settings }
-                        ?: navDrawerService.getAllUserLibraries(userDto.id, userDto.tvAccess)
-                this.libraries = libraries
+                val (prefs, libraries) =
+                    withContext(PekeDispatchers.IO) {
+                        val prefs = userPreferencesService.getCurrent().appPreferences.homePagePreferences
+                        ensureActive()
+                        // Reuse the settings' libraries only on first load, not after a policy change.
+                        val libraries =
+                            settings.libraries?.takeIf { state.settings !== settings }
+                                ?: navDrawerService.getAllUserLibraries(userDto.id, userDto.tvAccess)
+                        prefs to libraries
+                    }
+                ensureActive()
+                this@HomeViewModel.libraries = libraries
 
                 // Refreshing if a load has already occurred and the rows haven't significantly changed
                 val refresh =
@@ -433,7 +439,7 @@ class HomeViewModel
                 val deferred =
                     settings.rows
                         .map { row ->
-                            viewModelScope.async(PekeDispatchers.IO) {
+                            async(PekeDispatchers.IO) {
                                 semaphore.withPermit {
                                     fetchRow(row, prefs, userDto, libraries, refresh)
                                 }
@@ -451,6 +457,7 @@ class HomeViewModel
                                     deferred.onAwait { rowIndex to it }
                                 }
                         }
+                    ensureActive()
                     Timber.v("Got row data index=%s", rowIndex)
                     remaining.removeIf { it.index == rowIndex }
                     _state.update { state ->
@@ -474,6 +481,7 @@ class HomeViewModel
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
+                ensureActive()
                 Timber.e(ex, "Exception during home page loading")
                 if (state.value.loadingState == LoadingState.Success) {
                     showToast(context, "Error refreshing home: ${ex.localizedMessage}")

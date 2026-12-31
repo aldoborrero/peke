@@ -12,13 +12,16 @@ import dev.aldoborrero.peke.services.HomeSettingsService
 import dev.aldoborrero.peke.services.UserPreferencesService
 import dev.aldoborrero.peke.ui.util.ResStringProvider
 import dev.aldoborrero.peke.util.HomeRowLoadingState
+import dev.aldoborrero.peke.util.LoadingState
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.configure
 import dev.aldoborrero.peke.util.reset
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -38,6 +41,8 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 /**
  * The home's live row timer (spec 034): it follows the row, stops while the home is left, the return reads the row,
@@ -61,6 +66,10 @@ class HomeViewModelLiveRowTest {
             ),
             libraries = emptyList(),
         )
+
+    private val currentSettings = MutableStateFlow(settings)
+    private var beforeRow: suspend (HomeRowConfig) -> Unit = {}
+    private var beforePreferences: suspend () -> Unit = {}
 
     /** What the server answers for the live row on each read, in turn: programmes, or an exception to throw */
     private val answers = ArrayDeque<Any>()
@@ -107,8 +116,9 @@ class HomeViewModelLiveRowTest {
         every { serverRepository.currentUserDtoFlow } returns MutableStateFlow(user)
         every { serverRepository.currentUserDto } returns user
         val homeSettingsService = mockk<HomeSettingsService>(relaxed = true)
-        every { homeSettingsService.currentSettings } returns MutableStateFlow(settings)
-        coEvery { homeSettingsService.fetchDataForRow(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+        every { homeSettingsService.currentSettings } returns currentSettings
+        coEvery { homeSettingsService.fetchDataForRow(any(), any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            beforeRow(firstArg())
             if (firstArg<HomeRowConfig>() is HomeRowConfig.TvPrograms) {
                 reads += now()
                 when (val answer = answers.removeFirstOrNull() ?: emptyList<BaseItemDto>()) {
@@ -131,7 +141,10 @@ class HomeViewModelLiveRowTest {
         }
         coEvery { homeSettingsService.nextLiveStart(any(), any()) } answers { nextStart }
         val userPreferencesService = mockk<UserPreferencesService>()
-        coEvery { userPreferencesService.getCurrent() } returns mockk(relaxed = true)
+        coEvery { userPreferencesService.getCurrent() } coAnswers {
+            beforePreferences()
+            mockk(relaxed = true)
+        }
         viewModel =
             HomeViewModel(
                 context = mockk(relaxed = true),
@@ -149,6 +162,64 @@ class HomeViewModelLiveRowTest {
         viewModel.clock = { base.plusSeconds(now()) }
         runCurrent()
     }
+
+    @Test
+    fun `replacing settings cancels active rows and never starts queued rows`() =
+        liveTest {
+            currentSettings.value = settings.copy(rows = List(6) { settings.rows.first().copy(id = it) })
+            var started = 0
+            var cancelled = 0
+            beforeRow = { row ->
+                if (row is HomeRowConfig.NextUp) {
+                    started++
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        cancelled++
+                    }
+                }
+            }
+            val airing = programme(-60, 30)
+            start(listOf(airing))
+            assertEquals(4, started)
+            currentSettings.value = settings.copy(rows = listOf(settings.rows.last()))
+            runCurrent()
+            assertEquals(4, cancelled)
+            assertEquals(4, started)
+            assertEquals(listOf(liveRow(listOf(airing))), viewModel.state.value.homeRows)
+        }
+
+    @Test
+    fun `a late preferences read cannot restore a discarded home`() =
+        liveTest {
+            lateinit var resumeRead: () -> Unit
+            beforePreferences = { suspendCoroutine { continuation -> resumeRead = { continuation.resume(Unit) } } }
+            start(emptyList())
+            currentSettings.value = HomePageResolvedSettings.EMPTY
+            runCurrent()
+            resumeRead()
+            runCurrent()
+            assertEquals(HomeState.EMPTY, viewModel.state.value)
+            assertEquals(emptyList<Long>(), reads)
+        }
+
+    @Test
+    fun `live appears in place before a slower first row finishes`() =
+        liveTest {
+            val release = CompletableDeferred<Unit>()
+            beforeRow = { if (it is HomeRowConfig.NextUp) release.await() }
+            val airing = programme(-60, 30)
+            start(listOf(airing))
+            val partial = viewModel.state.value
+            assertEquals(LoadingState.Success, partial.loadingState)
+            assertEquals(LoadingState.Loading, partial.refreshState)
+            assertEquals(HomeRowLoadingState.Pending(title), partial.homeRows.first())
+            assertEquals(liveRow(listOf(airing)), shown())
+            release.complete(Unit)
+            runCurrent()
+            assertEquals(LoadingState.Success, viewModel.state.value.refreshState)
+            assertEquals(liveRow(listOf(airing)), shown())
+        }
 
     private fun TestScope.at(second: Long) {
         advanceTimeBy(second * 1000 - dispatcher.scheduler.currentTime)
