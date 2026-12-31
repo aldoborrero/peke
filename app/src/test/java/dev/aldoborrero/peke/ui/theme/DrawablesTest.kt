@@ -2,6 +2,7 @@ package dev.aldoborrero.peke.ui.theme
 
 import android.content.Context
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.VectorDrawable
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
@@ -107,26 +108,29 @@ class DrawablesTest {
     }
 
     @Test
-    fun theLogoAndTheBannerAreVectors() {
+    fun theLogoIsAVectorAndTheTvBannerIsABitmap() {
         assertNotNull(vector(R.drawable.logo_peke))
-        // The Android TV launcher banner: 320×180 px at xhdpi
-        val banner = vector(R.drawable.ic_banner)
+        val banner = ContextCompat.getDrawable(context, R.drawable.ic_banner) as BitmapDrawable
         assertEquals(dp(160), banner.intrinsicWidth)
         assertEquals(dp(90), banner.intrinsicHeight)
     }
 
     @Test
     fun theLauncherIconIsAdaptiveWithTheBuddy() {
-        val icon = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
+        val icon = ContextCompat.getDrawable(context, R.drawable.ic_launcher)
         assertTrue(icon is AdaptiveIconDrawable)
         assertTrue((icon as AdaptiveIconDrawable).foreground is VectorDrawable)
         assertNotNull(vector(R.drawable.ic_launcher_monochrome))
     }
 
     @Test
-    @Config(sdk = [25])
-    fun beforeAdaptiveIconsTheLauncherIconIsTheWholePicture() {
-        val icon = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
-        assertTrue(icon is VectorDrawable)
+    @Config(sdk = [25, 28], qualifiers = "xhdpi")
+    fun legacyAndFireOs7LaunchersGetBitmaps() {
+        val icon = ContextCompat.getDrawable(context, R.drawable.ic_launcher) as BitmapDrawable
+        assertEquals(96, icon.intrinsicWidth)
+        assertEquals(96, icon.intrinsicHeight)
+        val banner = ContextCompat.getDrawable(context, R.drawable.ic_banner) as BitmapDrawable
+        assertEquals(320, banner.intrinsicWidth)
+        assertEquals(180, banner.intrinsicHeight)
     }
 }

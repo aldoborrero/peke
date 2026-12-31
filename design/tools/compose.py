@@ -97,16 +97,27 @@ write(
     ['<rect width="320" height="180" fill="#1F2747"/>'] + lock,
 )
 
-# App icon, 512: the buddy mark on coral, placed as before (body 30..230 -> 109.8..402.2).
+# App icon, 512: the buddy mark on night, placed as before (body 30..230 -> 109.8..402.2).
 b_els, b_box = gen.buddy(False)
 S, TX, TY = 1.46, 66, 86
 write(
     ROOT / "design/assets/app-icon.svg",
     512,
     512,
-    "App icon: the buddy mark (design/assets/logo/peke-mark.svg) on coral. Never text.",
-    ['<rect width="512" height="512" rx="116" fill="#FF927E"/>'] + translate(b_els, TX, TY, S),
+    "App icon: the buddy mark (design/assets/logo/peke-mark.svg) on night. Never text.",
+    ['<rect width="512" height="512" rx="116" fill="#1F2747"/>'] + translate(b_els, TX, TY, S),
 )
+
+# Fire OS 7 needs bitmap launcher art even though it reports API 28.
+RES = ROOT / "app/src/main/res"
+for source, width, target in (
+    ("app-icon.svg", 96, RES / "drawable-xhdpi/ic_launcher.png"),
+    ("app-icon.svg", 192, RES / "drawable-xxxhdpi/ic_launcher.png"),
+    ("tv-banner.svg", 320, RES / "drawable-xhdpi/ic_banner.png"),
+    ("app-icon.svg", 512, ROOT / "fastlane/metadata/android/en-US/images/icon.png"),
+):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["rsvg-convert", ROOT / "design/assets" / source, "-w", str(width), "-o", target], check=True)
 
 # Adaptive layers (108 dp), for the drawable conversion only: the buddy where the
 # Wholphin-era foreground had it, inside the 66 dp safe zone.
