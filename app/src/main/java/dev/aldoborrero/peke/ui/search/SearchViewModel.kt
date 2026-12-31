@@ -434,6 +434,7 @@ class SearchViewModel
         }
 
         fun onClickExcludeSearchableType(type: BaseItemKind) {
+            val user = serverRepository.currentUser
             viewModelScope.launchIO {
                 try {
                     val state = state.value
@@ -450,9 +451,7 @@ class SearchViewModel
                             }
                         }
                     Timber.v("newExcludes=%s", newExcludes)
-                    serverRepository.currentUser?.id?.let { userId ->
-                        keyValueService.save(userId, EXCLUDED_SEARCHABLE_TYPES_KEY, newExcludes)
-                    }
+                    if (user != null) keyValueService.save(user, EXCLUDED_SEARCHABLE_TYPES_KEY, newExcludes)
                     val searchableTypes = determineSearchableTypes(newExcludes)
                     _state.update {
                         it.copy(

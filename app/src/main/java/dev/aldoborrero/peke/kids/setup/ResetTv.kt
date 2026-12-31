@@ -30,7 +30,7 @@ import dev.aldoborrero.peke.data.JellyfinServerDao
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.kids.data.KidsDataCleaner
 import dev.aldoborrero.peke.kids.gate.ParentLockService
-import dev.aldoborrero.peke.kids.timer.KidsAllowanceService
+import dev.aldoborrero.peke.services.KeyValueService
 import dev.aldoborrero.peke.services.NavigationManager
 import dev.aldoborrero.peke.services.hilt.DefaultCoroutineScope
 import dev.aldoborrero.peke.ui.components.CircularProgress
@@ -72,7 +72,8 @@ class ResetTv
         private val serverRepository: ServerRepository,
         private val tvSetupRepository: TvSetupRepository,
         private val kidsDataCleaner: KidsDataCleaner,
-        private val allowanceService: KidsAllowanceService,
+        private val keyValueService: KeyValueService,
+        private val voiceSearch: VoiceSearchSetting,
         private val parentLockService: ParentLockService,
         private val kidSignOut: KidSignOut,
         private val navigationManager: NavigationManager,
@@ -87,7 +88,8 @@ class ResetTv
                 // shows "This TV has no kids", from where it can be reset again
                 servers.forEach { serverRepository.removeServer(it.server) }
                 kidsDataCleaner.eraseAll()
-                allowanceService.forget(users.map { it.second.rowId })
+                keyValueService.eraseProfiles()
+                voiceSearch.set(false)
                 parentLockService.forgetGrants()
                 navigationManager.reloadHome()
                 tvSetupRepository.erase()

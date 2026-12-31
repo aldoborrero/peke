@@ -9,6 +9,7 @@ import dev.aldoborrero.peke.kids.timer.KidsTimerBarPosition
 import dev.aldoborrero.peke.kids.timer.KidsTimerBarSetting
 import dev.aldoborrero.peke.kids.timer.KidsTimerLabelPlacement
 import dev.aldoborrero.peke.services.KeyValueService
+import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -29,7 +30,7 @@ class KidsTimerBarSettingTest {
     }
 
     private val store = MemoryPreferences()
-    private val setting = KidsTimerBarSetting(KeyValueService(store))
+    private val setting = KidsTimerBarSetting(KeyValueService(store, mockk()))
 
     @Test
     fun `a new TV has the bar at the top and its time in the middle, as before`() =

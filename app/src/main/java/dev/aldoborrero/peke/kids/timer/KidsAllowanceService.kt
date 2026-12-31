@@ -263,7 +263,7 @@ class KidsAllowanceService
             val result = kidsApi.status(current.server.url, KidsCaller(token, current.user.id), current.user.id)
             if (current.user.rowId == statusRowId) _reachable.value = result != KidsResult.Unreachable
             when (result) {
-                is KidsResult.Ok -> update(rowId, result.value, ticket)
+                is KidsResult.Ok -> update(current.user, result.value, ticket)
 
                 // Not a kid any more, or the plugin went away: the profile refresh decides
                 KidsResult.NotAKid, KidsResult.NotFound -> Unit
@@ -278,13 +278,13 @@ class KidsAllowanceService
          * @param ticket taken when the request was sent, so later requests have higher ones
          */
         private suspend fun update(
-            rowId: Int,
+            user: JellyfinUser,
             new: KidsStatus,
             ticket: Long,
         ) {
             mutex.withLock {
                 // An answer for a kid who is no longer current
-                if (rowId != statusRowId) return
+                if (user.rowId != statusRowId) return
                 if (!isNewer(_snapshot.value?.status, new, ticket, lastApplied)) {
                     Timber.d("Ignoring an older kids status")
                     return
@@ -293,23 +293,21 @@ class KidsAllowanceService
                 if (ticket > refusalTicket) _refusal.value = null
                 _snapshot.value = KidsSnapshot(new, clock.elapsedMillis())
             }
-            cache(rowId, new)
+            cache(user, new)
         }
 
         /**
-         * Cache [status] for the kid of users row [rowId], with when it was fetched, in one write so the two match
+         * Cache [status] for [user], with when it was fetched, in one write so the two match
          */
         private suspend fun cache(
-            rowId: Int,
+            user: JellyfinUser,
             status: KidsStatus,
         ) {
             val fetched = KidsFetchClock(clock.elapsedMillis(), clock.bootCount())
             val json = keyValueService.json
-            keyValueService.dataStore.updateData { preferences ->
-                preferences.toMutablePreferences().apply {
-                    set(stringPreferencesKey(key(rowId)), json.encodeToString(status))
-                    set(stringPreferencesKey(clockKey(rowId)), json.encodeToString(fetched))
-                }
+            keyValueService.editProfile(user) {
+                set(stringPreferencesKey(key(user.rowId)), json.encodeToString(status))
+                set(stringPreferencesKey(clockKey(user.rowId)), json.encodeToString(fetched))
             }
         }
 
@@ -347,7 +345,7 @@ class KidsAllowanceService
                 val result = withTimeoutOrNull(timeoutMillis) { kidsApi.status(server.url, KidsCaller(token, kid.id), kid.id) }
                 if (result is KidsResult.Ok) {
                     try {
-                        cache(kid.rowId, result.value)
+                        cache(kid, result.value)
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: Exception) {
@@ -383,7 +381,7 @@ class KidsAllowanceService
             val ticket = tickets.incrementAndGet()
             return when (val result = kidsApi.bonus(auth.server.url, auth.caller, auth.grant, auth.user.id, minutes)) {
                 is KidsResult.Ok -> {
-                    update(auth.user.rowId, result.value.status, ticket)
+                    update(auth.user, result.value.status, ticket)
                     val undoable = pluginService.state(auth.server.id).has(KidsFeatures.BONUS_UNDO)
                     BonusOutcome(BonusResult.ADDED, result.value.bonusId?.takeIf { undoable }, result.value.undoSeconds)
                 }
@@ -435,7 +433,7 @@ class KidsAllowanceService
             val ticket = tickets.incrementAndGet()
             return when (val result = call(auth)) {
                 is KidsResult.Ok -> {
-                    update(auth.user.rowId, result.value, ticket)
+                    update(auth.user, result.value, ticket)
                     TodayChange.DONE
                 }
 
