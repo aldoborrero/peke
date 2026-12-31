@@ -75,7 +75,7 @@ object DatabaseModule {
             produceFile = { context.dataStoreFile("app_preferences.pb") },
             corruptionHandler =
                 ReplaceFileCorruptionHandler(
-                    produceNewData = { AppPreferences.getDefaultInstance() },
+                    produceNewData = { userPreferencesSerializer.defaultValue },
                 ),
             migrations = listOf(ThemeMigration),
         )

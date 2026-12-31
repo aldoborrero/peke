@@ -3,7 +3,6 @@ package dev.aldoborrero.peke.services
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.os.Build
-import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.data.JellyfinServerDao
@@ -13,6 +12,7 @@ import dev.aldoborrero.peke.kids.setup.KidSignOut
 import dev.aldoborrero.peke.services.hilt.DefaultCoroutineScope
 import dev.aldoborrero.peke.util.PekeDispatchers
 import dev.aldoborrero.peke.util.Version
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,7 +54,9 @@ class AppUpgradeHandler
             Timber.i(
                 "App versions: $previousVersion=>$newVersion, $previousVersionCode=>$newVersionCode",
             )
-            return newVersion != previousVersion || newVersionCode != previousVersionCode
+            // Older builds recorded the version before cleanup, so matching versions alone aren't proof.
+            return newVersion != previousVersion || newVersionCode != previousVersionCode ||
+                !prefs.getBoolean(CLEANUP_COMPLETE_KEY, false)
         }
 
         suspend fun run() {
@@ -70,20 +72,27 @@ class AppUpgradeHandler
                 } else {
                     pkgInfo.versionCode.toLong()
                 }
-            // Store the previous and new version info
-            prefs.edit(true) {
-                putString(VERSION_NAME_PREVIOUS_KEY, previousVersion)
-                putLong(VERSION_CODE_PREVIOUS_KEY, previousVersionCode)
-                putString(VERSION_NAME_CURRENT_KEY, newVersion)
-                putLong(VERSION_CODE_CURRENT_KEY, newVersionCode)
-            }
             try {
                 copySubfont(true)
                 upgradeApp(previousVersion?.let(Version::tryFromString), Version.fromString(newVersion))
+                val editor = prefs.edit()
+                if (previousVersion != newVersion || previousVersionCode != newVersionCode) {
+                    editor.putString(VERSION_NAME_PREVIOUS_KEY, previousVersion)
+                    editor.putLong(VERSION_CODE_PREVIOUS_KEY, previousVersionCode)
+                }
+                editor.putString(VERSION_NAME_CURRENT_KEY, newVersion)
+                editor.putLong(VERSION_CODE_CURRENT_KEY, newVersionCode)
+                if (!editor.putBoolean(CLEANUP_COMPLETE_KEY, true).commit()) {
+                    // Even a failed commit changes the in-process SharedPreferences snapshot.
+                    prefs.edit().remove(CLEANUP_COMPLETE_KEY).apply()
+                    error("Could not record completed upgrade")
+                }
+                Timber.i("App upgrade complete")
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 Timber.e(ex, "Exception during app upgrade")
             }
-            Timber.i("App upgrade complete")
         }
 
         /**
@@ -107,6 +116,8 @@ class AppUpgradeHandler
         }
 
         companion object {
+            private const val CLEANUP_COMPLETE_KEY = "upgrade.cleanup.complete"
+
             /**
              * Where versions before spec 004 kept whether the TV was locked
              */
@@ -131,8 +142,10 @@ class AppUpgradeHandler
         ) {
             Timber.i("Upgrading from %s to %s", previous, current)
             // The most recent server and user, with the user's access token, which this TV no longer keeps (spec 004)
-            context.getSharedPreferences("${context.packageName}_server", Context.MODE_PRIVATE).edit(commit = true) { clear() }
+            val legacy = context.getSharedPreferences("${context.packageName}_server", Context.MODE_PRIVATE)
+            val cleared = legacy.edit().clear().commit()
             keepOnlyKids()
+            check(cleared) { "Could not clear legacy server preferences" }
         }
 
         /**
@@ -148,20 +161,25 @@ class AppUpgradeHandler
             val kidIds =
                 try {
                     kidProfileDao.allUserIds().toSet()
+                } catch (ex: CancellationException) {
+                    throw ex
                 } catch (ex: Exception) {
                     Timber.e(ex, "Could not read the kids on this TV")
-                    emptySet()
+                    null
                 }
+            val confirmedKids = kidIds.orEmpty()
             val servers = withContext(PekeDispatchers.IO) { serverDao.getServers() }
-            val noKids = servers.flatMap { s -> s.users.filter { it.rowId !in kidIds }.map { s.server to it } }
+            val noKids = servers.flatMap { s -> s.users.filter { it.rowId !in confirmedKids }.map { s.server to it } }
             noKids.forEach { (_, user) -> serverRepository.removeUser(user) }
-            servers.flatMap { it.users }.filter { it.rowId in kidIds && (it.pin != null || it.requireLogin) }.forEach { kid ->
-                withContext(PekeDispatchers.IO) { serverDao.addOrUpdateUser(kid.copy(pin = null, requireLogin = false)) }
+            servers.flatMap { it.users }.filter { it.rowId in confirmedKids && (it.pin != null || it.requireLogin) }.forEach { kid ->
+                // Never reinsert a session removed since the initial read.
+                withContext(PekeDispatchers.IO) { serverDao.updateUser(kid.copy(pin = null, requireLogin = false)) }
             }
-            keyValueService.remove(listOf(OLD_LOCK_KEY))
             if (noKids.isNotEmpty()) {
                 Timber.i("Removed %d users who are no kids", noKids.size)
                 scope.launch { noKids.forEach { (server, user) -> kidSignOut.signOut(server, user) } }
             }
+            keyValueService.remove(listOf(OLD_LOCK_KEY))
+            checkNotNull(kidIds) { "Retry upgrade after the kids database becomes readable" }
         }
     }
