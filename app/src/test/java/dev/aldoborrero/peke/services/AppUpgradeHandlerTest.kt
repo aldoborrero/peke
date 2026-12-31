@@ -1,5 +1,6 @@
 package dev.aldoborrero.peke.services
 
+import androidx.preference.PreferenceManager
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import dev.aldoborrero.peke.data.AppDatabase
@@ -8,13 +9,16 @@ import dev.aldoborrero.peke.data.model.JellyfinServer
 import dev.aldoborrero.peke.data.model.JellyfinUser
 import dev.aldoborrero.peke.kids.FakeKidsServer
 import dev.aldoborrero.peke.kids.data.KidProfile
+import dev.aldoborrero.peke.kids.data.KidProfileDao
 import dev.aldoborrero.peke.kids.data.KidsDatabase
 import dev.aldoborrero.peke.kids.setup.KidSignOut
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -26,7 +30,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -72,6 +78,112 @@ class AppUpgradeHandlerTest {
                 pin != null,
         ),
     )
+
+    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+
+    private fun TestScope.handler(profiles: KidProfileDao = kidsDb.kidProfileDao()): AppUpgradeHandler {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.versionName = "0.3.0"
+        info.longVersionCode = 3L
+        shadowOf(context.packageManager).installPackage(info)
+        return AppUpgradeHandler(
+            context,
+            appDb.serverDao(),
+            profiles,
+            serverRepository,
+            mockk<KidSignOut>(relaxed = true),
+            keyValueService,
+            backgroundScope,
+        )
+    }
+
+    @Test
+    fun `interruption before reading profiles leaves cleanup pending`() =
+        runTest {
+            appDb.serverDao().addOrUpdateServer(server)
+            val admin = user("admin")
+            val interrupted = mockk<KidProfileDao>()
+            coEvery { interrupted.allUserIds() } throws CancellationException()
+            val failure = runCatching { handler(interrupted).run() }.exceptionOrNull()
+            assertTrue(failure is CancellationException)
+            assertTrue(handler().needUpgrade())
+            handler().run()
+            assertFalse(handler().needUpgrade())
+            assertNull(appDb.serverDao().getUser(server.id, admin.id))
+        }
+
+    @Test
+    fun `failure after deleting an adult retries on the same build without restoring the session`() =
+        runTest {
+            prefs
+                .edit()
+                .putString(AppUpgradeHandler.VERSION_NAME_CURRENT_KEY, "0.2.0")
+                .putLong(AppUpgradeHandler.VERSION_CODE_CURRENT_KEY, 2L)
+                .commit()
+            val legacy = context.getSharedPreferences("${context.packageName}_server", 0)
+            legacy.edit().putString("session", "obsolete").commit()
+            appDb.serverDao().addOrUpdateServer(server)
+            val admin = user("admin")
+            val kid = user("kid", pin = "1234")
+            kidsDb.kidProfileDao().upsert(KidProfile(userId = kid.rowId, serverId = server.id))
+            coEvery { serverRepository.removeUser(admin) } answers {
+                appDb.serverDao().deleteUser(admin.serverId, admin.id)
+                throw IOException("interrupted after deletion")
+            }
+
+            handler().run()
+            assertTrue(legacy.all.isEmpty())
+            assertNull(appDb.serverDao().getUser(server.id, admin.id))
+            assertEquals("0.2.0", prefs.getString(AppUpgradeHandler.VERSION_NAME_CURRENT_KEY, null))
+            assertEquals(2L, prefs.getLong(AppUpgradeHandler.VERSION_CODE_CURRENT_KEY, -1))
+            assertTrue(handler().needUpgrade())
+
+            coEvery { keyValueService.remove(any()) } throws IOException("lock unavailable") andThen Unit
+            handler().run()
+            assertTrue(handler().needUpgrade())
+            val stored =
+                appDb
+                    .serverDao()
+                    .getServer(server.id)!!
+                    .users
+                    .single()
+            assertEquals(kid.rowId, stored.rowId)
+            assertNull(stored.pin)
+            assertFalse(stored.requireLogin)
+
+            handler().run()
+            assertFalse(handler().needUpgrade())
+            assertEquals("0.2.0", prefs.getString(AppUpgradeHandler.VERSION_NAME_PREVIOUS_KEY, null))
+            assertEquals(2L, prefs.getLong(AppUpgradeHandler.VERSION_CODE_PREVIOUS_KEY, -1))
+            assertEquals(listOf(stored), appDb.serverDao().getServer(server.id)!!.users)
+            coVerify(exactly = 1) { serverRepository.removeUser(any()) }
+            coVerify(exactly = 2) { keyValueService.remove(listOf("kids_lock")) }
+        }
+
+    @Test
+    fun `matching legacy version without proof of cleanup retries and fails closed on unreadable profiles`() =
+        runTest {
+            prefs
+                .edit()
+                .putString(AppUpgradeHandler.VERSION_NAME_CURRENT_KEY, "0.3.0")
+                .putLong(AppUpgradeHandler.VERSION_CODE_CURRENT_KEY, 3L)
+                .commit()
+            appDb.serverDao().addOrUpdateServer(server)
+            user("admin")
+            val kid = user("kid")
+            kidsDb.kidProfileDao().upsert(KidProfile(userId = kid.rowId, serverId = server.id))
+            val unreadable = mockk<KidProfileDao>()
+            coEvery { unreadable.allUserIds() } throws IOException("unavailable")
+            val first = handler(unreadable)
+            assertTrue(first.needUpgrade())
+            val dao = appDb.serverDao()
+            first.run()
+            assertTrue(dao.getServer(server.id)!!.users.isEmpty())
+            assertTrue(handler().needUpgrade())
+            handler().run()
+            assertFalse(handler().needUpgrade())
+            assertTrue(dao.getServer(server.id)!!.users.isEmpty())
+        }
 
     @Test
     fun `users who are no kids are signed out and deleted, and the old lock key and PINs go`() =
