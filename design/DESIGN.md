@@ -170,7 +170,7 @@ file, so either one swaps in):
 | `peke-horizontal.svg` | The logo: the setup header (`logo_peke`), the README banner's base |
 | `peke-stacked.svg` | Square-ish spaces: splash, About, a store tile |
 | `peke-wordmark.svg` | Where the buddy is already on screen |
-| `peke-mark.svg` | Favicons and small square spots; the app icon puts it on coral |
+| `peke-mark.svg` | Favicons and small square spots; the app icon puts it on night |
 | `peke-for-jellyfin-{horizontal,stacked}-on-dark.svg` | Outside the app, on night or another dark background: the README, the TV banner, the social preview |
 | `peke-for-jellyfin-{horizontal,stacked}-on-light.svg` | The same on cream or white |
 | `*-mono.svg` | One colour, `currentColor`: tinted icons, embossing, print. The buddy is drawn as outlines without fills |
@@ -185,15 +185,14 @@ Jellyfin" 96, wordmark 24, mark 24. At these sizes the outline is still about 2 
 24 px the mark keeps its shape but loses the face, so at 16 px it's a teal TV.
 
 **Don't:** recolour the letters or the buddy (only the mono files take one colour), stretch, rotate, outline again,
-add shadows or gradients, put the colour lockups on coral, teal, sunny or lilac (use mono; the app icon's mark on
-coral is the one exception), or set "for Jellyfin" larger than it is.
+add shadows or gradients, put the colour lockups on coral, teal, sunny or lilac (use mono), or set "for Jellyfin" larger than it is.
 
 **Where it's used:** the README banner (`docs/assets/banner.svg`, 1280×400): the horizontal "for Jellyfin" lockup
 and the tagline on a night card with rounded corners. It's transparent outside the card, so it reads as a card on
 GitHub light and dark. The social preview (`docs/assets/social-preview.png`, 1280×640, from the same layout): full
 bleed night, with everything inside GitHub's 40 px edge. The Android TV launcher banner (`assets/tv-banner.svg`,
 320×180, `ic_banner`): the same lockup, full bleed, since the launcher rounds the corners. The app icon
-(`assets/app-icon.svg`, `ic_launcher` and its adaptive layers): the mark on coral, never text.
+(`assets/app-icon.svg`, `ic_launcher` and its adaptive layers): the mark on night, never text.
 
 ## Avatars
 

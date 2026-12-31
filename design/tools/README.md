@@ -25,14 +25,17 @@ Python with fontTools and `rsvg-convert` come from the devshell; without direnv,
 
 ## Drawables
 
-The app's drawables are converted from these files with AGP's `Svg2Vector`, as in
+`peke-logo compose` renders the launcher icon (`ic_launcher.png`, 96 × 96 at xhdpi and 192 × 192 at xxxhdpi), the TV banner
+(`drawable-xhdpi/ic_banner.png`, 320 × 180) and the Fastlane icon from the SVGs. Fire OS 7 reports API 28 but
+cannot display adaptive icons, so the manifest uses `@drawable/ic_launcher` with the adaptive XML in
+`drawable-anydpi-v29` and a bitmap on earlier versions. Keep the adaptive background `#1F2747` in sync.
+
+The remaining vector drawables are converted with AGP's `Svg2Vector`, as in
 [specs/007-peke-interface/assets-conversion.md](../../specs/007-peke-interface/assets-conversion.md):
 
 | Source | Drawable (`app/src/main/res`) | After converting |
 |---|---|---|
 | `design/assets/logo/peke-horizontal.svg` | `drawable/logo_peke.xml` | — |
-| `design/assets/tv-banner.svg` | `drawable/ic_banner.xml` | set `width`/`height` to `160dp`/`90dp` |
-| `design/assets/app-icon.svg` | `mipmap-anydpi/ic_launcher.xml` | set `width`/`height` to `48dp` |
 | `build/peke-logo/ic_launcher_foreground.svg` | `drawable/ic_launcher_foreground.xml` | — |
 | `build/peke-logo/ic_launcher_monochrome.svg` | `drawable/ic_launcher_monochrome.xml` | — |
 
