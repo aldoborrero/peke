@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import dev.aldoborrero.peke.data.model.JellyfinUser
 import dev.aldoborrero.peke.kids.KidsModeService
 import dev.aldoborrero.peke.kids.KidsModeState
 import dev.aldoborrero.peke.kids.LocalKidsMode
+import dev.aldoborrero.peke.kids.allowsSearchFor
 import dev.aldoborrero.peke.kids.isActive
 import dev.aldoborrero.peke.kids.setup.TvLauncher
 import dev.aldoborrero.peke.kids.ui.KidsTimerEffects
@@ -139,6 +141,7 @@ fun ApplicationContent(
             backStack = navigationManager.backStack,
             onBack = { navigationManager.goBack() },
             route = kidPagesRoute(LocalKidsMode.current, unanswered),
+            searchAllowed = LocalKidsMode.current.allowsSearchFor(user.rowId),
             contentKey = { key -> "${key}_${server?.id}_${user?.id}" },
             onLaunchRule = viewModel::toKidsSide,
         ) { key ->
@@ -174,16 +177,26 @@ fun ApplicationContent(
  */
 @Composable
 internal fun KidPages(
-    backStack: List<Destination>,
+    backStack: MutableList<Destination>,
     onBack: () -> Unit,
     route: KidPagesRoute,
     contentKey: (Destination) -> Any,
     onLaunchRule: () -> Unit,
+    searchAllowed: Boolean = false,
     page: @Composable (Destination) -> Unit,
 ) {
     // Read in each page, not captured: NavDisplay keeps an entry for as long as the back stack holds it, so a page
     // made while waiting, as right after setup, would wait for good
     val currentRoute by rememberUpdatedState(route)
+    val canSearch by rememberUpdatedState(searchAllowed)
+    // Remove buried entries too, without popping a detail or parent page above them. Wait for the
+    // profile on restore, and guard outgoing entries separately for the duration of Nav3's fade.
+    if (route == KidPagesRoute.SHOW && !searchAllowed && backStack.any { it is Destination.Search }) {
+        SideEffect {
+            backStack.removeAll { it is Destination.Search }
+            if (backStack.isEmpty()) backStack.add(Destination.Home())
+        }
+    }
     NavDisplay(
         backStack = backStack,
         onBack = onBack,
@@ -196,10 +209,10 @@ internal fun KidPages(
         popTransitionSpec = { kidPagesTransition() },
         entryProvider = { key ->
             NavEntry(key, contentKey = contentKey(key)) {
-                if (currentRoute == KidPagesRoute.WAIT) {
-                    LoadingPage(Modifier.fillMaxSize())
-                } else if (currentRoute == KidPagesRoute.LAUNCH_RULE) {
+                if (currentRoute == KidPagesRoute.LAUNCH_RULE) {
                     LaunchedEffect(Unit) { onLaunchRule() }
+                    LoadingPage(Modifier.fillMaxSize())
+                } else if (currentRoute == KidPagesRoute.WAIT || (key is Destination.Search && !canSearch)) {
                     LoadingPage(Modifier.fillMaxSize())
                 } else {
                     page(key)
