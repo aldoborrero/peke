@@ -77,7 +77,11 @@ class SearchPermissionTest {
                 favoriteWatchManager = mockk(),
                 serverReportService = mockk(),
                 liveTvService = mockk(),
-                keyValueService = KeyValueService(mockk { every { data } returns flowOf(emptyPreferences()) }),
+                keyValueService =
+                    KeyValueService(
+                        dataStore = mockk { every { data } returns flowOf(emptyPreferences()) },
+                        serverDao = mockk(),
+                    ),
                 navDrawerService = drawer,
                 kidsModeService = kids,
             )
