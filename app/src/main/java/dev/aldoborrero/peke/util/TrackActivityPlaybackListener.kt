@@ -7,7 +7,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.playback.CurrentPlayback
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
@@ -54,40 +56,56 @@ class TrackActivityPlaybackListener(
     @Volatile
     private var lastReported = 0L
 
-    fun init() {
-        launch("reportPlaybackStart") {
-            getState.invoke()?.let { state ->
-                Timber.v("reportPlaybackStart for ${state.itemId}")
-                api.playStateApi.reportPlaybackStart(
-                    PlaybackStartInfo(
-                        canSeek = true,
-                        itemId = state.itemId,
-                        isPaused = withContext(PekeDispatchers.Main) { !player.isPlaying },
-                        playMethod = state.playMethod,
-                        repeatMode = RepeatMode.REPEAT_NONE,
-                        playbackOrder = PlaybackOrder.DEFAULT,
-                        isMuted = false,
-                        audioStreamIndex = state.audioStreamIndex,
-                        subtitleStreamIndex = state.subtitleStreamIndex,
-                        playSessionId = state.playSessionId,
-                        liveStreamId = state.liveStreamId,
-                    ),
-                )
+    private var startJob: Job? = null
 
-                val delay = 5.seconds.inWholeMilliseconds
-                // Every x seconds, check if the video is playing
-                TIMER.schedule(task, delay, delay)
-                initialized = true
+    @Volatile
+    private var released = false
+
+    @Synchronized
+    fun init() {
+        if (released || initialized || startJob?.isActive == true) return
+        startJob =
+            launch("reportPlaybackStart") {
+                getState.invoke()?.let { state ->
+                    Timber.v("reportPlaybackStart for ${state.itemId}")
+                    api.playStateApi.reportPlaybackStart(
+                        PlaybackStartInfo(
+                            canSeek = true,
+                            itemId = state.itemId,
+                            isPaused = withContext(PekeDispatchers.Main) { !player.isPlaying },
+                            playMethod = state.playMethod,
+                            repeatMode = RepeatMode.REPEAT_NONE,
+                            playbackOrder = PlaybackOrder.DEFAULT,
+                            isMuted = false,
+                            audioStreamIndex = state.audioStreamIndex,
+                            subtitleStreamIndex = state.subtitleStreamIndex,
+                            playSessionId = state.playSessionId,
+                            liveStreamId = state.liveStreamId,
+                        ),
+                    )
+
+                    val delay = 5.seconds.inWholeMilliseconds
+                    // Every x seconds, check if the video is playing
+                    synchronized(this@TrackActivityPlaybackListener) {
+                        if (!released) {
+                            TIMER.schedule(task, delay, delay)
+                            initialized = true
+                        }
+                    }
+                }
             }
-        }
     }
 
+    @Synchronized
     fun release() {
-//        player.removeListener(this)
+        if (released) return
+        released = true
+        val start = startJob
         task.cancel()
         TIMER.purge()
         val position = player.currentPosition.milliseconds
         launch("reportPlaybackStopped") {
+            start?.join()
             getState.invoke()?.let { state ->
                 Timber.v("reportPlaybackStopped for ${state.itemId} at $position")
                 if (position < Duration.ZERO) {
@@ -147,6 +165,7 @@ class TrackActivityPlaybackListener(
         position: Long,
         fromTimer: Boolean = false,
     ) {
+        if (released) return
         launch("saveActivity") {
             getState.invoke()?.let { state ->
                 val calcPosition =
@@ -186,15 +205,16 @@ class TrackActivityPlaybackListener(
     private fun launch(
         name: String,
         block: suspend CoroutineScope.() -> Unit,
-    ) {
+    ): Job =
         coroutineScope.launchIO {
             try {
                 block.invoke(this)
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 Timber.w(ex, "Exception during %s", name)
             }
         }
-    }
 
     companion object {
         private const val TAG = "TrackActivityPlaybackListener"

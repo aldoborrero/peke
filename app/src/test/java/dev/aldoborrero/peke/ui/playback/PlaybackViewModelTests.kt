@@ -1,8 +1,11 @@
 package dev.aldoborrero.peke.ui.playback
 
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
 import dev.aldoborrero.peke.data.ItemPlaybackDao
 import dev.aldoborrero.peke.data.ItemPlaybackRepository
 import dev.aldoborrero.peke.data.ServerRepository
@@ -17,6 +20,7 @@ import dev.aldoborrero.peke.kids.KidsModeState
 import dev.aldoborrero.peke.kids.data.KidProfile
 import dev.aldoborrero.peke.kids.playback.InARow
 import dev.aldoborrero.peke.kids.playback.inARow
+import dev.aldoborrero.peke.kids.timer.KidsAllowanceService
 import dev.aldoborrero.peke.kids.ui.rules.RuleChange
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.PlaybackPreferences
@@ -56,6 +60,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -64,6 +69,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.api.client.extensions.playStateApi
@@ -82,6 +88,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentDtoQueryResult
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PlaybackErrorCode
 import org.jellyfin.sdk.model.api.PlaybackInfoResponse
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import org.jellyfin.sdk.model.extensions.ticks
@@ -93,6 +100,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -125,6 +133,7 @@ class PlaybackViewModelTests {
     private val mockPlayer = mockk<Player>(relaxed = true)
 
     // Who is watching: a grown-up unless a test makes it a kid
+    private val allowance = mockk<KidsAllowanceService>(relaxed = true)
     private val kidsState = MutableStateFlow<KidsModeState>(KidsModeState.Inactive)
 
     fun create(destination: Destination): PlaybackViewModel =
@@ -150,7 +159,7 @@ class PlaybackViewModelTests {
                     every { state } returns kidsState
                     every { isActive } answers { kidsState.value is KidsModeState.Active }
                 },
-            kidsAllowanceService = mockk(relaxed = true),
+            kidsAllowanceService = allowance,
             destination = destination,
         )
 
@@ -310,6 +319,250 @@ class PlaybackViewModelTests {
             ?.let { throw it }
         return viewModel
     }
+
+    private fun verifyStarts(count: Int) {
+        verify(exactly = count) { mockPlayer.setMediaItem(any(), any<Long>()) }
+        verify(exactly = count) { mockPlayer.prepare() }
+        verify(exactly = count) { mockPlayer.play() }
+    }
+
+    @Test
+    fun `detail timeout ends loading and reopening can play`() =
+        runTest(testDispatcher) {
+            coEvery { mockUserLibraryApi.getItem(movie.id) } throws SocketTimeoutException()
+            val destination = Destination.Playback(movie.id, 0L)
+            Assert.assertTrue(createViewModel(destination).state.value.loading is LoadingState.Error)
+            verifyStarts(0)
+            coEvery { mockUserLibraryApi.getItem(movie.id) } returns successResponse(movie)
+            Assert.assertEquals(LoadingState.Success, createViewModel(destination).state.value.loading)
+            verifyStarts(1)
+        }
+
+    @Test
+    fun `source missing with no next item ends loading`() =
+        runTest(testDispatcher) {
+            coEvery { mockStreamChoiceService.chooseSource(any(), any()) } returns null
+            val vm = createViewModel(Destination.Playback(movie.id, 0L))
+            Assert.assertTrue(vm.state.value.loading is LoadingState.Error)
+            verifyStarts(0)
+        }
+
+    @Test
+    fun `missing sources skip only while another item remains`() =
+        runTest(testDispatcher) {
+            coEvery { mockStreamChoiceService.chooseSource(any(), any()) } returns null
+            val vm = playQueue(3)
+            Assert.assertEquals(2, vm.state.value.playlistIndex)
+            Assert.assertTrue(vm.state.value.loading is LoadingState.Error)
+            verifyStarts(0)
+        }
+
+    @Test
+    fun `failed negotiations never start playback`() =
+        runTest(testDispatcher) {
+            val destination = Destination.Playback(movie.id, 0L)
+            for (response in listOf(
+                PlaybackInfoResponse(mediaSources = emptyList()),
+                PlaybackInfoResponse(mediaSources = listOf(mediaSource), errorCode = PlaybackErrorCode.NOT_ALLOWED),
+                PlaybackInfoResponse(mediaSources = listOf(mediaSource.copy(supportsDirectPlay = false, transcodingUrl = null))),
+            )) {
+                coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } returns successResponse(response)
+                Assert.assertTrue(createViewModel(destination).state.value.loading is LoadingState.Error)
+            }
+            for (failure in listOf(
+                SocketTimeoutException(),
+                mockk<InvalidStatusException>(relaxed = true) { every { status } returns 403 },
+                mockk<InvalidStatusException>(relaxed = true) { every { status } returns 503 },
+            )) {
+                coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } throws failure
+                Assert.assertTrue(createViewModel(destination).state.value.loading is LoadingState.Error)
+            }
+            verifyStarts(0)
+        }
+
+    @Test
+    fun `cancelled negotiation stays cancelled without an error`() =
+        runTest(testDispatcher) {
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } throws CancellationException()
+            val vm = create(Destination.Playback(movie.id, 0L))
+            vm.initJob.join()
+            Assert.assertTrue(vm.initJob.isCancelled)
+            Assert.assertFalse(vm.state.value.loading is LoadingState.Error)
+            verifyStarts(0)
+        }
+
+    @Test
+    fun `rejected decoder fallback never restarts the previous media`() =
+        runTest(testDispatcher) {
+            val vm = createViewModel(Destination.Playback(movie.id, 0L))
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } returns
+                successResponse(PlaybackInfoResponse(mediaSources = emptyList(), errorCode = PlaybackErrorCode.NOT_ALLOWED))
+            vm.onPlayerError(PlaybackException("decoder", null, PlaybackException.ERROR_CODE_DECODING_FAILED))
+            testScheduler.advanceUntilIdle()
+            Assert.assertTrue(vm.state.value.loading is LoadingState.Error)
+            verifyStarts(1)
+        }
+
+    @Test
+    fun `kids refusal of next item never restarts the previous one`() =
+        runTest(testDispatcher) {
+            asKid()
+            val vm = playQueue(2)
+            coEvery { allowance.refused(null) } returns true
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } throws
+                mockk<InvalidStatusException>(relaxed = true) { every { status } returns 403 }
+            vm.playNextUp()
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { allowance.refused(null) }
+            verify(exactly = 1) { mockPlayer.pause() }
+            verifyStarts(1)
+        }
+
+    @Test
+    fun `an older fallback cannot replace a later episode`() =
+        runTest(testDispatcher) {
+            val vm = playQueue(2)
+            val first =
+                vm.state.value.currentPlayback!!
+                    .itemId
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(first, any()) } coAnswers {
+                delay(1_000)
+                successResponse(PlaybackInfoResponse(mediaSources = listOf(mediaSource), playSessionId = playSessionId))
+            }
+            vm.onPlayerError(PlaybackException("decoder", null, PlaybackException.ERROR_CODE_DECODING_FAILED))
+            testScheduler.runCurrent()
+            vm.playNextUp()
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 2) { mockMediaInfoApi.getPostedPlaybackInfo(first, any()) }
+            Assert.assertNotEquals(
+                first,
+                vm.state.value.currentPlayback!!
+                    .itemId,
+            )
+            verifyStarts(2)
+        }
+
+    @Test
+    fun `rapid audio and subtitle changes use the latest pair`() =
+        runTest(testDispatcher) {
+            val vm = createViewModel(Destination.Playback(movie.id, 0L))
+            every { mockPlayer.currentTracks } returns
+                TestTracks
+                    .Builder()
+                    .addVideo()
+                    .buildForExoPlayer()
+                    .toTracks()
+            every { mockPlayer.trackSelectionParameters } returns TrackSelectionParameters.Builder().build()
+            coEvery { mockStreamChoiceService.resolveSubtitleIndex(any(), any(), any(), any(), any()) } answers { arg(3) }
+            vm.changeAudioStream(3)
+            vm.changeSubtitleStream(4)
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 1) {
+                mockMediaInfoApi.getPostedPlaybackInfo(movie.id, match { it.audioStreamIndex == 3 && it.subtitleStreamIndex == 4 })
+            }
+            coVerify(exactly = 2) { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) }
+            verify(exactly = 1) { mockPlayer.prepare() }
+        }
+
+    @Test
+    fun `audio change reuses the attached external subtitle but not a different delivery`() =
+        runTest(testDispatcher) {
+            val builder =
+                TestTracks
+                    .Builder()
+                    .addVideo()
+                    .addAudio()
+                    .addExternalSubtitle()
+                    .addAudio()
+            val source =
+                builder.buildMediaSourceInfo().let { source ->
+                    source.copy(
+                        mediaStreams =
+                            source.mediaStreams!!.map {
+                                if (it.isExternal) it.copy(deliveryUrl = "/text") else it
+                            },
+                    )
+                }
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } returns
+                successResponse(PlaybackInfoResponse(mediaSources = listOf(source), playSessionId = playSessionId))
+            coEvery { mockStreamChoiceService.resolveSubtitleIndex(any(), any(), any(), any(), any()) } returns 2
+            every { mockApi.createUrl("/text") } returns "http://localhost/text"
+            every { mockPlayer.currentTracks } returns builder.buildForExoPlayer().toTracks()
+            every { mockPlayer.trackSelectionParameters } returns TrackSelectionParameters.Builder().build()
+            val attached = slot<MediaItem>()
+            every { mockPlayer.setMediaItem(capture(attached), any<Long>()) } returns Unit
+            every { mockPlayer.currentMediaItem } answers { attached.captured }
+            val vm = createViewModel(Destination.Playback(movie.id, 0L))
+            vm.changeAudioStream(3)
+            testScheduler.advanceUntilIdle()
+            verify(exactly = 1) { mockPlayer.trackSelectionParameters = any() }
+            coVerify(exactly = 1) { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) }
+            verifyStarts(1)
+
+            every { mockApi.createUrl("/text") } returns "http://localhost/different"
+            vm.changeAudioStream(1)
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 2) { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) }
+            verify(exactly = 2) { mockPlayer.setMediaItem(any(), any<Long>()) }
+        }
+
+    @Test
+    fun `late external text is selected after only one retry`() = checkExternalRetry(supported = true)
+
+    @Test
+    fun `unsupported external text after fallback cannot restart playback`() = checkExternalRetry(supported = false)
+
+    private fun checkExternalRetry(supported: Boolean) =
+        runTest(testDispatcher) {
+            val source =
+                mediaSource.copy(
+                    mediaStreams =
+                        mediaSource.mediaStreams!!.map {
+                            if (it.type == MediaStreamType.SUBTITLE) it.copy(isExternal = true, deliveryUrl = "/text") else it
+                        },
+                )
+            coEvery { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) } returns
+                successResponse(PlaybackInfoResponse(mediaSources = listOf(source), playSessionId = playSessionId))
+            every { mockApi.createUrl("/text") } returns "http://localhost/text"
+            val listener = slot<TracksChangedListener>()
+            every { mockPlayer.addListener(capture(listener)) } returns Unit
+            val av =
+                TestTracks
+                    .Builder()
+                    .addVideo()
+                    .addAudio()
+                    .buildForExoPlayer()
+                    .toTracks()
+            every { mockPlayer.currentTracks } returns av
+            every { mockPlayer.trackSelectionParameters } returns TrackSelectionParameters.Builder().build()
+            createViewModel(Destination.Playback(movie.id, 0L))
+            repeat(2) {
+                listener.captured.onTracksChanged(av)
+                testScheduler.advanceUntilIdle()
+            }
+            val retry = listener.captured
+            verify(exactly = 0) { mockPlayer.removeListener(retry) }
+            val format = if (supported) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE
+            val late =
+                TestTracks
+                    .Builder()
+                    .addVideo()
+                    .addAudio()
+                    .addTrack(
+                        1,
+                        MediaStreamType.SUBTITLE,
+                        true,
+                        format,
+                    ).buildForExoPlayer()
+                    .toTracks()
+            every { mockPlayer.currentTracks } returns late
+            retry.onTracksChanged(late)
+            testScheduler.advanceUntilIdle()
+            verify(exactly = 1) { mockPlayer.removeListener(retry) }
+            verify(exactly = if (supported) 1 else 0) { mockPlayer.trackSelectionParameters = any() }
+            coVerify(exactly = 2) { mockMediaInfoApi.getPostedPlaybackInfo(any(), any()) }
+            verify(exactly = 2) { mockPlayer.setMediaItem(any(), any<Long>()) }
+        }
 
     private fun assertPlaybackUri(expected: String) {
         val item = slot<MediaItem>()
