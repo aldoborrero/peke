@@ -94,7 +94,9 @@ import dev.aldoborrero.peke.util.supportItemKinds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -210,6 +212,21 @@ class PlaybackViewModel
         internal var forceTranscoding: Boolean = false
         private var activityListener: TrackActivityPlaybackListener? = null
         private var trackChangeListener: TracksChangedListener? = null
+
+        // Changed on Main, where a negotiated item is finally installed. A slow POST (or a
+        // listener from a previous item) must not replace a newer selection.
+        @Volatile
+        internal var streamRequest = StreamRequest()
+            private set
+
+        internal class StreamRequest
+
+        internal fun beginRequest(): StreamRequest {
+            trackChangeListener?.let { player.removeListener(it) }
+            trackChangeListener = null
+            return StreamRequest().also { streamRequest = it }
+        }
+
         private val jobs = mutableListOf<Job>()
         private var subscribeJob: Job? = null
 
@@ -229,7 +246,15 @@ class PlaybackViewModel
                         screensaverService.keepScreenOn(false)
                         disconnectPlayer()
                     }
-                    init()
+                    try {
+                        init()
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        // Failure to extend the queue after playback started isn't a playback error.
+                        _state.update { if (it.loading == LoadingState.Loading) it.copy(loading = LoadingState.Error(ex)) else it }
+                    }
                 }
         }
 
@@ -407,9 +432,10 @@ class PlaybackViewModel
                 )
             if (!played) {
                 playNextUp()
+                return
             }
 
-            if (!isPlaylist) {
+            if (!isPlaylist && state.value.currentPlayback != null) {
                 val result = playlistCreator.createFrom(queriedItem)
                 if (result is PlaylistCreationResult.Success && result.playlist.items.isNotEmpty()) {
                     _state.update {
@@ -430,40 +456,72 @@ class PlaybackViewModel
         /**
          * A queued item comes without its details ([PlaylistItemFields]), so they are read when it's about to play
          *
-         * @return null when they couldn't be read: the item can't play without its media sources, and skipping it would
-         * skip the whole queue while the server can't be reached
+         * Let read failures reach the playback error handler rather than skipping the whole queue while offline.
          */
-        private suspend fun withDetails(playlistItem: PlaylistItem): PlaylistItem? {
+        private suspend fun withDetails(playlistItem: PlaylistItem): PlaylistItem {
             val item = playlistItem.item
             if (playlistItem !is PlaylistItem.Media || item.data.mediaSources != null) return playlistItem
             if (item.type == BaseItemKind.TV_CHANNEL || item.type !in supportItemKinds) return playlistItem
-            return try {
-                PlaylistItem.Media(item.copy(data = api.userLibraryApi.getItem(item.id).content))
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                Timber.w(ex, "Could not read the details of %s", item.id)
-                _state.update { it.copy(loading = LoadingState.Error("Could not read the item from the server", ex)) }
-                null
-            }
+            return PlaylistItem.Media(item.copy(data = api.userLibraryApi.getItem(item.id).content))
         }
 
         /**
-         * Play an item
-         *
-         * @param currentItem the item to play
-         * @param positionMs the starting playback position in milliseconds
-         * @param itemPlayback the parameters for playback such chosen subtitle or audio streams
-         * @param forceTranscoding whether the user has requested to force playback via transcoding
+         * Return false only to skip an unplayable entry when another entry is available.
+         * A failed request ends on the error page, not another automatic attempt.
          */
         private suspend fun play(
             playlistItem: PlaylistItem,
             positionMs: Long,
             forceTranscoding: Boolean = this.forceTranscoding,
+            backwards: Boolean = false,
+        ): Boolean {
+            val request =
+                onMain {
+                    _state.update { it.copy(currentPlayback = null) }
+                    beginRequest()
+                }
+            return try {
+                val played = playItem(playlistItem, positionMs, forceTranscoding, request)
+                val queue = state.value
+                val canSkip = if (backwards) queue.hasPrevious else queue.hasNext
+                if (!played && !canSkip) {
+                    playbackFailed(request, LoadingState.Error())
+                    true
+                } else {
+                    played
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                playbackFailed(request, LoadingState.Error(ex))
+                true
+            }
+        }
+
+        private suspend fun playbackFailed(
+            request: StreamRequest,
+            error: LoadingState.Error,
+        ) {
+            currentCoroutineContext().ensureActive()
+            onMain {
+                if (streamRequest === request) {
+                    beginRequest()
+                    _state.update { it.copy(loading = error, currentPlayback = null) }
+                    if (this@PlaybackViewModel::player.isInitialized) player.pause()
+                }
+            }
+        }
+
+        private suspend fun playItem(
+            playlistItem: PlaylistItem,
+            positionMs: Long,
+            forceTranscoding: Boolean,
+            request: StreamRequest,
         ): Boolean =
             withContext(PekeDispatchers.IO) {
-                // Not played, but not to be skipped either: the error shows instead
-                val playlistItem = withDetails(playlistItem) ?: return@withContext true
+                val playlistItem = withDetails(playlistItem)
+                currentCoroutineContext().ensureActive()
+                if (streamRequest !== request) return@withContext true
                 val item =
                     when (playlistItem) {
                         is PlaylistItem.Intro -> playlistItem.item
@@ -527,11 +585,7 @@ class PlaybackViewModel
                     )
 
                 if (mediaSource == null && !isLiveTv) {
-                    showToast(
-                        context,
-                        "Item has no media sources, skipping...",
-                        Toast.LENGTH_SHORT,
-                    )
+                    Timber.w("Item has no media sources")
                     return@withContext false
                 }
 
@@ -624,8 +678,10 @@ class PlaybackViewModel
                         trickPlayInfo = trickPlayInfo,
                     )
                 }
-                withContext(PekeDispatchers.Main) {
+                val installed =
                     changeStreams(
+                        request = request,
+                        startPlayback = true,
                         item = item,
                         audioIndex = audioIndex,
                         subtitleIndex = subtitleIndex,
@@ -634,16 +690,26 @@ class PlaybackViewModel
                         enableDirectPlay = !forceTranscoding,
                         enableDirectStream = !forceTranscoding,
                     )
-                    player.prepare()
-                    player.play()
-                }
-                listenForSegments(item.id)
+                if (installed) listenForSegments(item.id)
                 return@withContext true
             }
 
-        /**
-         * Change which streams (ie audio or subtitle) are active
-         */
+        private suspend fun applyStreams(
+            request: StreamRequest,
+            block: suspend () -> Boolean,
+        ): Boolean {
+            if (streamRequest !== request) return false
+            return try {
+                withContext(PekeDispatchers.IO) { block() }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                playbackFailed(request, LoadingState.Error(ex))
+                false
+            }
+        }
+
+        /** True only when this request installed the media or selected the tracks locally. */
         @OptIn(UnstableApi::class)
         internal suspend fun changeStreams(
             item: BaseItem,
@@ -653,25 +719,27 @@ class PlaybackViewModel
             positionMs: Long = 0,
             enableDirectPlay: Boolean = !this.forceTranscoding,
             enableDirectStream: Boolean = !this.forceTranscoding,
-        ): Unit =
-            withContext(PekeDispatchers.IO) {
+            startPlayback: Boolean = false,
+            request: StreamRequest,
+        ): Boolean =
+            applyStreams(request) {
                 val itemId = item.id
-
-                trackChangeListener?.let { onMain { player.removeListener(it) } }
-                trackChangeListener = null
 
                 state.value.currentPlayback?.let { currentPlayback ->
                     if (currentPlayback.item.id == item.id &&
+                        currentPlayback.mediaSourceInfo.id == sourceId &&
                         currentPlayback.playMethod == PlayMethod.DIRECT_PLAY &&
                         enableDirectPlay
                     ) {
                         val wasSuccessful =
                             changeStreamsDirectPlay(
                                 currentPlayback = currentPlayback,
+                                request = request,
                                 audioIndex = audioIndex,
                                 subtitleIndex = subtitleIndex,
                             )
-                        if (wasSuccessful) return@withContext
+                        if (wasSuccessful) return@applyStreams true
+                        if (streamRequest !== request) return@applyStreams false
                     }
                 }
 
@@ -720,24 +788,31 @@ class PlaybackViewModel
                             )
                     } catch (ex: InvalidStatusException) {
                         // Outside allowed hours Jellyfin itself refuses a kid, without the plugin's reason
-                        if (ex.status == 403 && kidsRefused(null)) return@withContext
+                        currentCoroutineContext().ensureActive()
+                        if (streamRequest !== request) return@applyStreams false
+                        if (ex.status == 403 && kidsRefused(null)) {
+                            onMain { if (streamRequest === request) player.pause() }
+                            return@applyStreams false
+                        }
                         throw ex
                     }
+                currentCoroutineContext().ensureActive()
+                if (streamRequest !== request) return@applyStreams false
                 val response = playbackInfo.content
                 if (response.errorCode == PlaybackErrorCode.NOT_ALLOWED &&
                     kidsRefused(KidsPlaybackRefusal.header(playbackInfo.headers, KidsPlaybackRefusal.REASON_HEADER))
                 ) {
                     // The kids screen for the reason replaces playback
                     Timber.i("Kids playback refused by the server")
-                    return@withContext
+                    onMain { if (streamRequest === request) player.pause() }
+                    return@applyStreams false
                 }
                 if (response.errorCode != null) {
                     Timber.e("Error in PostedPlaybackInfo: %s", response.errorCode)
-                    _state.update { it.copy(loading = LoadingState.Error(response.errorCode?.serialName)) }
-                    return@withContext
+                    playbackFailed(request, LoadingState.Error(response.errorCode?.serialName))
+                    return@applyStreams false
                 }
-                val source = response.mediaSources.firstOrNull()
-                source?.let { source ->
+                response.mediaSources.firstOrNull()?.let { source ->
                     val mediaUrl =
                         if (source.supportsDirectPlay) {
                             if (source.isRemote && source.path.isNotNullOrBlank()) {
@@ -759,15 +834,8 @@ class PlaybackViewModel
                             source.transcodingUrl?.let(api::createUrl)
                         }
                     if (mediaUrl.isNullOrBlank()) {
-                        _state.update {
-                            it.copy(
-                                loading =
-                                    LoadingState.Error(
-                                        "Unable to get media URL from the server. Do you have permission to view and/or transcode?",
-                                    ),
-                            )
-                        }
-                        return@withContext
+                        playbackFailed(request, LoadingState.Error())
+                        return@applyStreams false
                     }
                     val transcodeType =
                         when {
@@ -852,8 +920,8 @@ class PlaybackViewModel
                                 )
                             }
                     }
-                    withContext(PekeDispatchers.Main) {
-                        // TODO, don't need to release & recreate when switching streams
+                    withContext(PekeDispatchers.Main) install@{
+                        if (streamRequest !== request) return@install false
                         this@PlaybackViewModel.activityListener?.let {
                             it.release()
                             player.removeListener(it)
@@ -869,23 +937,25 @@ class PlaybackViewModel
                         player.addListener(activityListener)
                         this@PlaybackViewModel.activityListener = activityListener
 
+                        player.setMediaItem(mediaItem, positionMs)
                         _state.update {
                             it.copy(
                                 loading = LoadingState.Success,
                                 currentPlayback = playback,
                             )
                         }
-                        player.setMediaItem(
-                            mediaItem,
-                            positionMs,
-                        )
-                        val onFailure: () -> Unit = {
+                        val onFailure: () -> Unit = failure@{
+                            if (streamRequest !== request) return@failure
                             if (player is MpvPlayer && externalSubtitle != null) {
                                 // MpvPlayer may change tracks more than once to add external subtitles
                                 trackChangeListener?.let { player.addListener(it) }
-                            } else {
+                            } else if (enableDirectPlay) {
+                                // Only the original request may renegotiate. A second missing
+                                // external track must not replace the media again.
+                                val retry = beginRequest()
                                 viewModelScope.launchIO {
                                     changeStreams(
+                                        request = retry,
                                         item = item,
                                         sourceId = sourceId,
                                         audioIndex = audioIndex,
@@ -895,47 +965,49 @@ class PlaybackViewModel
                                         enableDirectStream = true,
                                     )
                                 }
+                            } else {
+                                Timber.w("Track selection failed after fallback; keeping playback")
                             }
                         }
-                        val onTracksChangedListener =
-                            if (transcodeType == PlayMethod.DIRECT_PLAY && (audioIndex != null || subtitleIndex != null)) {
+                        val direct = transcodeType == PlayMethod.DIRECT_PLAY
+                        if (externalSubtitle != null || (direct && (audioIndex != null || subtitleIndex != null))) {
+                            val listener =
                                 TracksChangedListener(
                                     player = player,
-                                    audioIndex = audioIndex,
+                                    audioIndex = audioIndex.takeIf { direct },
                                     subtitleIndex = subtitleIndex,
                                     source = source,
                                     onFailure = onFailure,
+                                    waitForExternal = !enableDirectPlay && externalSubtitle != null && player !is MpvPlayer,
+                                    isCurrent = { streamRequest === request },
                                 )
-                            } else if (externalSubtitle != null) {
-                                TracksChangedListener(
-                                    player = player,
-                                    audioIndex = null, // Do not manually activate audio
-                                    subtitleIndex = subtitleIndex,
-                                    source = source,
-                                    onFailure = onFailure,
-                                )
-                            } else {
-                                null
-                            }
-                        onTracksChangedListener?.let {
-                            player.addListener(it)
-                            this@PlaybackViewModel.trackChangeListener = it
+                            trackChangeListener = listener
+                            player.addListener(listener)
                         }
 
+                        if (startPlayback) {
+                            player.prepare()
+                            player.play()
+                        }
                         if (subtitleIndex != null) {
                             viewModelScope.launchIO { loadSubtitleDelay() }
                         }
+                        true
                     }
+                } ?: run {
+                    playbackFailed(request, LoadingState.Error())
+                    false
                 }
             }
 
         /**
          * If direct playing, can try to switch tracks without playback restarting
-         * Except for external subtitles
+         * An external subtitle must already be attached to this exact item.
          */
         @OptIn(UnstableApi::class)
         private suspend fun changeStreamsDirectPlay(
             currentPlayback: CurrentPlayback,
+            request: StreamRequest,
             audioIndex: Int?,
             subtitleIndex: Int?,
         ): Boolean =
@@ -959,124 +1031,98 @@ class PlaybackViewModel
                 val source = currentPlayback.mediaSourceInfo
                 val externalSubtitle = source.findExternalSubtitle(subtitleIndex)
 
-                if (externalSubtitle == null) {
-                    val result =
-                        withContext(PekeDispatchers.Main) {
+                val delivery = externalSubtitle?.deliveryUrl?.let { api.createUrl(it).toUri() }
+                val changed =
+                    onMain {
+                        if (streamRequest !== request) return@onMain false
+                        if (externalSubtitle != null) {
+                            val installed = player.currentMediaItem
+                            if (forceTranscoding || installed?.mediaId != currentPlayback.item.id.toString()) return@onMain false
+                            val attached = installed.localConfiguration?.subtitleConfigurations?.singleOrNull()
+                            if (delivery == null || attached?.id != "e:$subtitleIndex" || attached.uri != delivery) return@onMain false
+                        }
+                        val result =
                             TrackSelectionUtils.createTrackSelections(
-                                onMain { player.trackSelectionParameters },
-                                onMain { player.currentTracks },
+                                player.trackSelectionParameters,
+                                player.currentTracks,
                                 audioIndex,
                                 subtitleIndex,
                                 source,
                             )
-                        }
-                    if (result.bothSelected) {
-                        onMain { player.trackSelectionParameters = result.trackSelectionParameters }
-                        Timber.d("Changes tracks audio=$audioIndex, subtitle=$subtitleIndex")
-                        _state.update {
-                            it.copy(
-                                currentPlayback =
-                                    (it.currentPlayback ?: currentPlayback).copy(
-                                        tracks = checkForSupport(onMain { player.currentTracks }),
-                                    ),
-                            )
-                        }
-                        loadSubtitleDelay()
-                        return@withContext true
+                        if (!result.bothSelected) return@onMain false
+                        player.trackSelectionParameters = result.trackSelectionParameters
+                        val tracks = checkForSupport(player.currentTracks)
+                        updateCurrentPlayback { it?.copy(tracks = tracks) }
+                        true
                     }
-                } else {
-                    Timber.v("changeStreams direct play, external subtitle was requested")
-                }
-                return@withContext false
+                if (changed) loadSubtitleDelay()
+                changed
             }
 
         fun changeAudioStream(index: Int) {
-            viewModelScope.launchIO {
-                val currentPlayback = state.value.currentPlayback
-                if (currentPlayback != null) {
-                    Timber.d("Changing audio track to %s", index)
-                    saveTrackSelection(index, MediaStreamType.AUDIO)
-                    _state.update {
-                        it.copy(
-                            currentPlayback = it.currentPlayback?.copy(audioIndex = index),
-                        )
-                    }
-
-                    // Resolve ONLY_FORCED to actual track based on new audio language
-                    val resolvedSubtitleIndex =
-                        streamChoiceService.resolveSubtitleIndex(
-                            source = currentPlayback.mediaSourceInfo,
-                            audioStreamIndex = index,
-                            item = currentItem.item.data,
-                            subtitleIndex = currentPlayback.subtitleIndex,
-                            prefs = preferences,
-                        )
-
-                    changeStreams(
-                        item = currentItem.item,
-                        sourceId = currentPlayback.mediaSourceInfo.id,
-                        audioIndex = index,
-                        subtitleIndex = resolvedSubtitleIndex,
-                        positionMs = onMain { player.currentPosition },
-                        enableDirectPlay = true,
-                    )
-                } else {
-                    Timber.w("Trying to change audio, but currentPlayback is null")
-                }
-            }
+            changeTrack(index, MediaStreamType.AUDIO)
         }
 
-        fun changeSubtitleStream(index: Int): Job =
-            viewModelScope.launchIO {
-                val currentPlayback = state.value.currentPlayback
-                if (currentPlayback != null) {
-                    Timber.d("Changing subtitle track to %s", index)
-                    saveTrackSelection(index, MediaStreamType.SUBTITLE)
-                    _state.update {
-                        it.copy(
-                            currentPlayback = it.currentPlayback?.copy(subtitleIndex = index),
-                        )
+        fun changeSubtitleStream(index: Int): Job = changeTrack(index, MediaStreamType.SUBTITLE)
+
+        private val selectionMutex = Mutex()
+
+        private fun changeTrack(
+            index: Int,
+            type: MediaStreamType,
+        ): Job =
+            viewModelScope.launch(PekeDispatchers.Main + ExceptionHandler()) {
+                val playback = state.value.currentPlayback ?: return@launch
+                val request = beginRequest()
+                // Combine rapid audio and subtitle changes before either suspends for IO.
+                val selection =
+                    if (type == MediaStreamType.AUDIO) {
+                        playback.copy(audioIndex = index)
+                    } else {
+                        playback.copy(subtitleIndex = index)
                     }
-
-                    // Resolve ONLY_FORCED to actual track index for playback
-                    val resolvedIndex =
-                        streamChoiceService.resolveSubtitleIndex(
-                            source = currentPlayback.mediaSourceInfo,
-                            audioStreamIndex = currentPlayback.audioIndex,
-                            item = currentItem.item.data,
-                            subtitleIndex = index,
-                            prefs = preferences,
-                        )
-
-                    changeStreams(
-                        item = currentItem.item,
-                        sourceId = currentPlayback.mediaSourceInfo.id,
-                        audioIndex = currentPlayback.audioIndex,
-                        subtitleIndex = resolvedIndex,
-                        positionMs = onMain { player.currentPosition },
-                        enableDirectPlay = true,
-                    )
-                } else {
-                    Timber.w("Trying to change subtitle, but currentPlayback is null")
-                }
+                updateCurrentPlayback { selection }
+                val resolved =
+                    selectionMutex.withLock {
+                        if (state.value.currentPlayback?.itemId != selection.itemId) return@launch
+                        withContext(PekeDispatchers.IO) {
+                            saveTrackSelection(index, type, selection.item)
+                            streamChoiceService.resolveSubtitleIndex(
+                                source = selection.mediaSourceInfo,
+                                audioStreamIndex = selection.audioIndex,
+                                item = selection.item.data,
+                                subtitleIndex = selection.subtitleIndex,
+                                prefs = preferences,
+                            )
+                        }
+                    }
+                if (streamRequest !== request) return@launch
+                changeStreams(
+                    request = request,
+                    item = selection.item,
+                    sourceId = selection.mediaSourceInfo.id,
+                    audioIndex = selection.audioIndex,
+                    subtitleIndex = resolved,
+                    positionMs = player.currentPosition,
+                    enableDirectPlay = true,
+                )
             }
 
         internal suspend fun saveTrackSelection(
             trackIndex: Int,
             type: MediaStreamType,
+            item: BaseItem = currentItem.item,
         ) {
+            val snapshot = state.value
+            if (snapshot.currentPlayback?.itemId != item.id) return
             val itemPlayback =
                 itemPlaybackRepository.saveTrackSelection(
-                    item = currentItem.item,
-                    itemPlayback = state.value.currentItemPlayback,
+                    item = item,
+                    itemPlayback = snapshot.currentItemPlayback,
                     trackIndex = trackIndex,
                     type = type,
                 )
-            _state.update {
-                it.copy(
-                    currentItemPlayback = itemPlayback,
-                )
-            }
+            _state.update { if (it.currentPlayback?.itemId == item.id) it.copy(currentItemPlayback = itemPlayback) else it }
         }
 
         private data class TrickplayPrefetch(
@@ -1480,7 +1526,7 @@ class PlaybackViewModel
                         playlistJob?.cancel()
                         playlistJob =
                             viewModelScope.launchDefault {
-                                val played = play(item, 0)
+                                val played = play(item, 0, backwards = true)
                                 if (!played) {
                                     playPrevious()
                                 }
@@ -1587,7 +1633,9 @@ class PlaybackViewModel
 
         override fun onPlayerError(error: PlaybackException) {
             Timber.e(error, "Playback error")
+            val failed = streamRequest
             viewModelScope.launch(PekeDispatchers.Main + ExceptionHandler()) {
+                if (failed !== streamRequest) return@launch
                 // The Kids plugin refused the stream: its kids screen replaces playback, so no error and no fallback
                 val refusal = KidsPlaybackRefusal.of(error)
                 if (refusal != null && kidsRefused(refusal.reason)) {
@@ -1610,23 +1658,17 @@ class PlaybackViewModel
 
                         PlayMethod.DIRECT_STREAM, PlayMethod.DIRECT_PLAY -> {
                             Timber.w("Playback error during ${it.playMethod}, falling back to transcoding")
-                            val currentPlayback = state.value.currentPlayback
-                            if (currentPlayback == null) {
-                                Timber.w("Playback error, currentPlayback is null")
-                            }
                             changeStreams(
-                                item = currentItem.item,
-                                sourceId = currentPlayback?.mediaSourceInfo?.id,
-                                audioIndex = currentPlayback?.audioIndex,
-                                subtitleIndex = currentPlayback?.subtitleIndex,
+                                request = beginRequest(),
+                                startPlayback = true,
+                                item = it.item,
+                                sourceId = it.mediaSourceInfo.id,
+                                audioIndex = it.audioIndex,
+                                subtitleIndex = it.subtitleIndex,
                                 positionMs = player.currentPosition,
                                 enableDirectPlay = false,
                                 enableDirectStream = false,
                             )
-                            withContext(PekeDispatchers.Main) {
-                                player.prepare()
-                                player.play()
-                            }
                         }
                     }
                 }
@@ -1669,6 +1711,9 @@ class PlaybackViewModel
 
         fun release() {
             Timber.v("release")
+            initJob.cancel()
+            playlistJob?.cancel()
+            beginRequest()
             disconnectPlayer()
             activityListener = null
         }

@@ -11,9 +11,12 @@ class TracksChangedListener(
     val subtitleIndex: Int?,
     val source: MediaSourceInfo,
     val onFailure: () -> Unit,
+    private val waitForExternal: Boolean = false,
+    private val isCurrent: () -> Boolean = { true },
 ) : Player.Listener {
     override fun onTracksChanged(tracks: Tracks) {
         Timber.v("onTracksChanged: $tracks")
+        if (!isCurrent()) return
         if (tracks.groups.isNotEmpty()) {
             val result =
                 TrackSelectionUtils.createTrackSelections(
@@ -24,14 +27,16 @@ class TracksChangedListener(
                     source,
                 )
             Timber.v("onTracksChanged: %s", result)
+            // After the one fallback, A/V may arrive before the sidecar. Wait for a
+            // later tracks event without requesting another stream or restarting playback.
+            if (waitForExternal && result.subtitle == TrackSelected.NOT_FOUND && result.audioSelected) return
             player.removeListener(this)
             if (result.bothSelected) {
                 player.trackSelectionParameters =
                     result.trackSelectionParameters
             } else {
-                // Fall back to transcoding
                 Timber.w(
-                    "Failed to select tracks, falling back to transcoding: %s",
+                    "Failed to select tracks: %s",
                     result,
                 )
                 onFailure.invoke()

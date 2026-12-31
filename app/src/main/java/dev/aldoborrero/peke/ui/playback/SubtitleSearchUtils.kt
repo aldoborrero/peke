@@ -13,6 +13,7 @@ import dev.aldoborrero.peke.ui.launchIO
 import dev.aldoborrero.peke.ui.onMain
 import dev.aldoborrero.peke.ui.showToast
 import dev.aldoborrero.peke.util.PekeDispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
@@ -105,9 +106,14 @@ fun PlaybackViewModel.downloadAndSwitchSubtitles(
         }
     } else {
         subtitleSearchState.update { it.copy(status = SubtitleSearchStatus.Downloading) }
+        val previous = streamRequest
         viewModelScope.launchIO {
             try {
                 state.value.currentPlayback?.let { currentPlayback ->
+                    val request =
+                        onMain {
+                            if (streamRequest === previous) beginRequest() else null
+                        } ?: return@launchIO
                     Timber.v(
                         "Downloading remote subtitles for itemId=%s, sourceId=%s: %s",
                         currentPlayback.itemId,
@@ -135,6 +141,7 @@ fun PlaybackViewModel.downloadAndSwitchSubtitles(
                         delay(1500.milliseconds)
                         val base =
                             BaseItem(api.userLibraryApi.getItem(itemId = currentPlayback.itemId).content)
+                        if (streamRequest !== request) return@launchIO
                         currentItem =
                             when (currentItem) {
                                 is PlaylistItem.Intro -> PlaylistItem.Intro(base)
@@ -185,7 +192,8 @@ fun PlaybackViewModel.downloadAndSwitchSubtitles(
                                     }
                                 }
                             }
-                            saveTrackSelection(newStream.index, MediaStreamType.SUBTITLE)
+                            saveTrackSelection(newStream.index, MediaStreamType.SUBTITLE, currentPlayback.item)
+                            if (streamRequest !== request) return@launchIO
                             updateCurrentMedia {
                                 it.copy(
                                     sourceId = mediaSource.id,
@@ -202,23 +210,27 @@ fun PlaybackViewModel.downloadAndSwitchSubtitles(
                                 )
                             }
 
-                            this@downloadAndSwitchSubtitles.changeStreams(
-                                item = currentItem.item,
-                                sourceId = currentPlayback.mediaSourceInfo.id,
-                                audioIndex = audioIndex,
-                                subtitleIndex = newStream.index,
-                                positionMs = onMain { player.currentPosition },
-                                enableDirectPlay = true,
-                            )
+                            val applied =
+                                this@downloadAndSwitchSubtitles.changeStreams(
+                                    request = request,
+                                    item = currentItem.item,
+                                    sourceId = currentPlayback.mediaSourceInfo.id,
+                                    audioIndex = audioIndex,
+                                    subtitleIndex = newStream.index,
+                                    positionMs = onMain { player.currentPosition },
+                                    enableDirectPlay = true,
+                                )
+                            if (!applied) return@launchIO
                         }
                     }
-                    subtitleSearchState.update { it.copy(status = SubtitleSearchStatus.Inactive) }
                     withContext(PekeDispatchers.Main) {
-                        if (wasPlaying) {
+                        if (wasPlaying && streamRequest === request) {
                             player.play()
                         }
                     }
                 }
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 Timber.e(ex, "Exception while downloading subtitles: $subtitleId")
                 subtitleSearchState.update {
@@ -229,6 +241,10 @@ fun PlaybackViewModel.downloadAndSwitchSubtitles(
                                 ex,
                             ),
                     )
+                }
+            } finally {
+                subtitleSearchState.update {
+                    if (it.status == SubtitleSearchStatus.Downloading) it.copy(status = SubtitleSearchStatus.Inactive) else it
                 }
             }
         }

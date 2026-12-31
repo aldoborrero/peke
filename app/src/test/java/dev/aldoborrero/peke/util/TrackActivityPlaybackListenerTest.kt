@@ -6,6 +6,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -19,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -81,6 +83,42 @@ class TrackActivityPlaybackListenerTest {
             listener.onPositionDiscontinuity(mockk(), mockk(), Player.DISCONTINUITY_REASON_SEEK)
 
             progressReports(2)
+        }
+
+    @Test
+    fun `a failed start can be retried on resume`() =
+        runTest(dispatcher) {
+            val item = PlaybackItemState(UUID.randomUUID(), PlayMethod.DIRECT_PLAY)
+            val session = TrackActivityPlaybackListener(api, player) { item }
+            coEvery { playStateApi.reportPlaybackStart(any()) } throws IOException() andThen successResponse(Unit)
+            session.onIsPlayingChanged(true)
+            session.onIsPlayingChanged(false)
+            session.onIsPlayingChanged(true)
+            session.onIsPlayingChanged(false)
+            session.release()
+            coVerify(exactly = 2) { playStateApi.reportPlaybackStart(match { it.itemId == item.itemId }) }
+            progressReports(1)
+        }
+
+    @Test
+    fun `buffering while start is pending does not start twice or revive a released session`() =
+        runTest(dispatcher) {
+            val pending = CompletableDeferred<Unit>()
+            coEvery { playStateApi.reportPlaybackStart(any()) } coAnswers {
+                pending.await()
+                successResponse(Unit)
+            }
+            val item = PlaybackItemState(UUID.randomUUID(), PlayMethod.DIRECT_PLAY)
+            val session = TrackActivityPlaybackListener(api, player) { item }
+            session.onIsPlayingChanged(true)
+            session.onIsPlayingChanged(false)
+            session.onIsPlayingChanged(true)
+            session.release()
+            pending.complete(Unit)
+            session.onIsPlayingChanged(true)
+            coVerify(exactly = 1) { playStateApi.reportPlaybackStart(match { it.itemId == item.itemId }) }
+            coVerify(exactly = 1) { playStateApi.reportPlaybackStopped(match { it.itemId == item.itemId }) }
+            progressReports(0)
         }
 
     @Test
