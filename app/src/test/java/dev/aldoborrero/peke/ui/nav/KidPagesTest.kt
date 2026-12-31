@@ -31,9 +31,10 @@ class KidPagesTest {
     private var launchRules = 0
 
     private fun setContent() {
+        val backStack = mutableStateListOf<Destination>(Destination.Home())
         rule.setContent {
             KidPages(
-                backStack = mutableStateListOf(Destination.Home()),
+                backStack = backStack,
                 onBack = {},
                 route = route,
                 contentKey = { it.toString() },
