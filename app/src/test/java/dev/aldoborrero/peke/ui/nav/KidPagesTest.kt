@@ -33,7 +33,7 @@ class KidPagesTest {
     private fun setContent() {
         rule.setContent {
             KidPages(
-                backStack = listOf(Destination.Home()),
+                backStack = mutableStateListOf(Destination.Home()),
                 onBack = {},
                 route = route,
                 contentKey = { it.toString() },
@@ -89,6 +89,91 @@ class KidPagesTest {
         val popped = framesUntilGone("series")
         assertTrue("the page left after $popped ms", popped <= FADE_BOUND)
         rule.onNodeWithText("home").assertExists()
+    }
+
+    private var allowed by mutableStateOf(false)
+    private val stack = mutableStateListOf<Destination>(Destination.Home(), Destination.Search("query"))
+    private var searchDrawn = false
+
+    private fun showStack() {
+        rule.setContent {
+            KidPages(
+                backStack = stack,
+                onBack = { stack.removeAt(stack.lastIndex) },
+                route = route,
+                contentKey = { it.toString() },
+                onLaunchRule = { launchRules++ },
+                searchAllowed = allowed,
+            ) {
+                when (it) {
+                    is Destination.Home -> {
+                        Text("home")
+                    }
+
+                    is Destination.Search -> {
+                        searchDrawn = true
+                        Text("results")
+                    }
+
+                    else -> {
+                        Text("detail")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `restored search waits for permission and never draws when denied`() {
+        showStack()
+        rule.waitForIdle()
+        assertEquals(2, stack.size)
+        route = KidPagesRoute.SHOW
+        rule.onNodeWithText("home").assertExists()
+        assertTrue(!searchDrawn)
+        assertEquals(1, stack.size)
+        assertEquals(0, launchRules)
+    }
+
+    @Test
+    fun `a denied search restored on its own falls back to one home`() {
+        stack.removeAt(0)
+        route = KidPagesRoute.SHOW
+        showStack()
+        rule.onNodeWithText("home").assertExists()
+        assertTrue(stack.single() is Destination.Home)
+        assertTrue(!searchDrawn)
+    }
+
+    @Test
+    fun `allowed search disappears on revocation and does not reopen on grant`() {
+        showStack()
+        rule.waitForIdle()
+        rule.runOnIdle {
+            allowed = true
+            route = KidPagesRoute.SHOW
+        }
+        rule.onNodeWithText("results").assertExists()
+        allowed = false
+        rule.onNodeWithText("results").assertDoesNotExist()
+        rule.onNodeWithText("home").assertExists()
+        allowed = true
+        rule.waitForIdle()
+        assertTrue(stack.single() is Destination.Home)
+    }
+
+    @Test
+    fun `revocation under a detail keeps it and Back skips search`() {
+        allowed = true
+        route = KidPagesRoute.SHOW
+        stack.add(Destination.MediaItem(java.util.UUID.randomUUID(), BaseItemKind.MOVIE))
+        showStack()
+        rule.waitForIdle()
+        allowed = false
+        rule.onNodeWithText("detail").assertExists()
+        rule.runOnIdle { stack.removeAt(stack.lastIndex) }
+        rule.onNodeWithText("home").assertExists()
+        assertTrue(!searchDrawn)
     }
 
     /** Milliseconds of frames until no node shows [text], up to a second */

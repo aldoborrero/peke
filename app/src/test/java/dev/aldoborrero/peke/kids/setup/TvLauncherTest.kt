@@ -179,6 +179,7 @@ class TvLauncherTest {
             val launcher = launcher()
             // Restored after the process died, holding the pages of the sibling
             navigationManager.backStack.add(Destination.MediaItem(UUID.randomUUID(), BaseItemKind.MOVIE))
+            navigationManager.backStack.add(Destination.HomeSettings)
             launcher.pagesOf = lucia.rowId
 
             launcher.launch()
@@ -194,10 +195,11 @@ class TvLauncherTest {
         }
 
     @Test
-    fun `the kid's own restored pages stay`() =
+    fun `the kid's own restored pages stay but the home editor requires the gate again`() =
         runTest(dispatcher) {
             val launcher = launcher()
             navigationManager.backStack.add(Destination.Favorites)
+            navigationManager.backStack.add(Destination.HomeSettings)
             launcher.pagesOf = manuel.rowId
 
             launcher.launch()

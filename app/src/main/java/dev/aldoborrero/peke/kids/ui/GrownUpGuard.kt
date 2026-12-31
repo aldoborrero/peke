@@ -107,6 +107,7 @@ fun Destination.isGrownUp(): Boolean =
     when (this) {
         is Destination.Settings,
         is Destination.SubtitleSettings,
+        Destination.HomeSettings,
         Destination.UserAppPreferences,
         Destination.KidRules,
         Destination.KidStats,

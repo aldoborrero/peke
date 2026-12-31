@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.aldoborrero.peke.data.ServerRepository
 import dev.aldoborrero.peke.data.model.BaseItem
 import dev.aldoborrero.peke.kids.KidsModeService
+import dev.aldoborrero.peke.kids.allowsSearchFor
 import dev.aldoborrero.peke.preferences.AppPreferences
 import dev.aldoborrero.peke.preferences.updateSearchPreferences
 import dev.aldoborrero.peke.services.FavoriteWatchManager
@@ -42,6 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -98,7 +100,20 @@ class SearchViewModel
 
         private var userLibraryTypes: Set<BaseItemKind> = emptySet()
 
+        private val owner = serverRepository.currentUser?.rowId
+
+        private fun canSearch(): Boolean =
+            serverRepository.currentUser?.rowId == owner && kidsModeService.state.value.allowsSearchFor(owner)
+
         init {
+            // A covered Nav3 entry retains its ViewModel even while the page isn't composed.
+            viewModelScope.launch {
+                combine(kidsModeService.state, serverRepository.current) { mode, current ->
+                    current?.user?.rowId == owner && mode.allowsSearchFor(owner)
+                }.collect { allowed ->
+                    if (!allowed) search(null, force = true)
+                }
+            }
             init()
         }
 
@@ -160,11 +175,13 @@ class SearchViewModel
             return searchableTypes
         }
 
+        @Synchronized
         fun search(
             query: String?,
             combined: Boolean = false,
             force: Boolean = false,
         ) {
+            if (query != null && !canSearch()) return
             if (currentQuery == query && combinedMode == combined && !force) {
                 return
             }
@@ -215,6 +232,7 @@ class SearchViewModel
         ): Job =
             viewModelScope.launchIO {
                 try {
+                    if (!canSearch()) return@launchIO
                     val items: List<BaseItem> =
                         when (type) {
                             BaseItemKind.LIVE_TV_PROGRAM -> {
@@ -249,12 +267,14 @@ class SearchViewModel
                             compareBy<BaseItem> { SearchRelevance.score(it, query) },
                         )
                     Timber.v("Search finished for %s, %s results", type, sorted.size)
-                    results[type] = SearchResult.Success(sorted)
+                    ensureActive()
+                    if (canSearch()) results[type] = SearchResult.Success(sorted)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
                     Timber.e(ex, "Exception searching for $type")
-                    results[type] = SearchResult.Error(ex)
+                    ensureActive()
+                    if (canSearch()) results[type] = SearchResult.Error(ex)
                 }
             }
 
@@ -273,6 +293,7 @@ class SearchViewModel
                             enableTotalRecordCount = false,
                         )
 
+                    if (!canSearch()) return@launch
                     val result = api.itemsApi.getItems(request).content
                     val items =
                         result.items.map {
@@ -283,13 +304,18 @@ class SearchViewModel
                             compareBy<BaseItem> { SearchRelevance.score(it, query) },
                         )
                     Timber.v("searchCombined complete %s results", sorted.size)
-                    ensureActive()
-                    _state.update { it.copy(combinedResults = SearchResult.Success(sorted)) }
+                    _state.update {
+                        ensureActive()
+                        if (canSearch()) it.copy(combinedResults = SearchResult.Success(sorted)) else it
+                    }
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
                     Timber.e(ex, "Exception in combined search")
-                    _state.update { it.copy(combinedResults = SearchResult.Error(ex)) }
+                    _state.update {
+                        ensureActive()
+                        if (canSearch()) it.copy(combinedResults = SearchResult.Error(ex)) else it
+                    }
                 }
             }
 
@@ -323,13 +349,15 @@ class SearchViewModel
 
         private suspend fun refreshItem(itemId: UUID) {
             try {
+                if (!canSearch()) return
+                val original = state.value
                 val position = position.value
                 val searchResult =
                     if (combinedMode) {
-                        state.value.combinedResults
+                        original.combinedResults
                     } else {
-                        state.value.includedSearchableTypes.getOrNull(position.row)?.let {
-                            state.value.results[it]
+                        original.includedSearchableTypes.getOrNull(position.row)?.let {
+                            original.results[it]
                         }
                     } ?: return
                 val items = (searchResult as? SearchResult.Success)?.items ?: return
@@ -350,13 +378,11 @@ class SearchViewModel
                         )
                     if (combinedMode) {
                         _state.update {
-                            it.copy(
-                                combinedResults = newList,
-                            )
+                            if (it === original && canSearch()) it.copy(combinedResults = newList) else it
                         }
                     } else {
-                        state.value.includedSearchableTypes.getOrNull(position.row)?.let { type ->
-                            state.value.results[type] = newList
+                        original.includedSearchableTypes.getOrNull(position.row)?.let { type ->
+                            original.results[type] = newList
                         }
                     }
                 }

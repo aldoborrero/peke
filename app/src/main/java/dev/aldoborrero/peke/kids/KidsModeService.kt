@@ -56,6 +56,9 @@ sealed interface KidsModeState {
     ) : KidsModeState
 }
 
+internal fun KidsModeState.allowsSearchFor(userId: Int?): Boolean =
+    this is KidsModeState.Active && user.rowId == userId && profile.userId == userId && profile.searchAllowed
+
 val KidsModeState.isActive: Boolean get() = this is KidsModeState.Active
 
 val KidsModeState.profile: KidProfile? get() = (this as? KidsModeState.Active)?.profile
