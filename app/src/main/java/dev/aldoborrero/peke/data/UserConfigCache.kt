@@ -1,5 +1,6 @@
 package dev.aldoborrero.peke.data
 
+import dev.aldoborrero.peke.data.model.JellyfinUser
 import dev.aldoborrero.peke.services.KeyValueService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -30,9 +31,12 @@ class UserConfigCache
                 null
             }
 
-        suspend fun save(userDto: UserDto) {
+        suspend fun save(
+            user: JellyfinUser,
+            userDto: UserDto,
+        ) {
             try {
-                keyValueService.save(key(userDto.id), userDto)
+                keyValueService.save(user, CONFIG, userDto)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -50,5 +54,9 @@ class UserConfigCache
             }
         }
 
-        private fun key(userId: UUID) = "${userId}_user_config"
+        private fun key(userId: UUID) = "${userId}_$CONFIG"
+
+        private companion object {
+            const val CONFIG = "user_config"
+        }
     }

@@ -332,6 +332,7 @@ class CollectionViewModel
         }
 
         fun changeViewOptions(viewOptions: CollectionViewOptions) {
+            val user = serverRepository.currentUser
             viewModelScope.launchIO {
                 if (!viewOptions.cardViewOptions.showDetails) {
                     val collection = state.value.collection
@@ -341,9 +342,7 @@ class CollectionViewModel
                         backdropService.clearBackdrop()
                     }
                 }
-                serverRepository.currentUser?.id?.let { userId ->
-                    keyValueService.save(userId, VIEW_OPTIONS_KEY, viewOptions)
-                }
+                if (user != null) keyValueService.save(user, VIEW_OPTIONS_KEY, viewOptions)
             }
         }
 

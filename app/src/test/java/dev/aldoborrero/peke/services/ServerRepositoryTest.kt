@@ -647,7 +647,7 @@ class ServerRepositoryTest {
             // The kid on screen stays current, with their own token on the app's client
             assertEquals(other, serverRepository.currentUser)
             verify(exactly = 0) { mockApiClient.update(any(), any(), any(), any()) }
-            coVerify { userConfigCache.save(userDto) }
+            coVerify { userConfigCache.save(saved.user, userDto) }
             // The stored server keeps its name and version
             verify(exactly = 0) { mockJellyfinServerDao.addOrUpdateServer(any()) }
         }
@@ -689,7 +689,31 @@ class ServerRepositoryTest {
             serverRepository.updateUserDto()
 
             assertEquals(serverUserConfig, serverRepository.currentUserDto)
-            coVerify { userConfigCache.save(userDto) }
+            coVerify { userConfigCache.save(user, userDto) }
+        }
+
+    @Test
+    fun `removing the server clears configuration and rejects an old response after the same account signs in`() =
+        runTest(testDispatcher) {
+            every { mockJellyfinServerDao.deleteServer(any()) } just Runs
+            val answer = CompletableDeferred<Unit>()
+            coEvery { mockUserApi.getCurrentUser() } coAnswers {
+                answer.await()
+                successResponse(userDto)
+            }
+            val repository = create()
+            setUpCurrentUser(repository)
+            repository.updateUserDto(userDto)
+            assertEquals(serverUserConfig, repository.currentUserDto)
+            val refresh = launch { repository.updateUserDto() }
+            advanceUntilIdle()
+            repository.removeServer(server)
+            Assert.assertNull(repository.currentUserDto)
+            setUpCurrentUser(repository, user.copy(rowId = user.rowId + 1))
+            answer.complete(Unit)
+            refresh.join()
+            Assert.assertNull(repository.currentUserDto)
+            coVerify(exactly = 0) { userConfigCache.save(any(), any()) }
         }
 
     @Test

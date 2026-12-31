@@ -14,6 +14,7 @@ import dev.aldoborrero.peke.kids.timer.AddTimeSteps
 import dev.aldoborrero.peke.kids.timer.AllowedHours
 import dev.aldoborrero.peke.kids.timer.KidsLimits
 import dev.aldoborrero.peke.services.KeyValueService
+import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -69,7 +70,7 @@ class AddTimeTest {
     fun `the amount kept for this TV`() =
         runTest {
             val store = MemoryPreferences()
-            val amount = AddTimeAmount(KeyValueService(store))
+            val amount = AddTimeAmount(KeyValueService(store, mockk()))
             assertEquals(15, amount.get())
             amount.set(45)
             assertEquals(45, amount.get())

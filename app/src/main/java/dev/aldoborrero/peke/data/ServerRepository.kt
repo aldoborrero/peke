@@ -130,7 +130,7 @@ class ServerRepository
                 val currentUser = CurrentUser(updatedServer, updatedUser)
                 _current.value = currentUser
                 _currentUserDto.value = ServerUserConfig(userDto)
-                userConfigCache.save(userDto)
+                userConfigCache.save(updatedUser, userDto)
                 return@withContext currentUser
             }
 
@@ -234,7 +234,7 @@ class ServerRepository
                 // The stored server keeps its name and version, which a sign-in doesn't carry
                 val stored = serverDao.getServer(server.id)?.server ?: server.also { serverDao.addOrUpdateServer(it) }
                 val saved = serverDao.addOrUpdateUser(user)
-                authenticationResult.user?.let { userConfigCache.save(it) }
+                authenticationResult.user?.let { userConfigCache.save(saved, it) }
                 _current.value?.takeIf { it.server.id == stored.id && it.user.rowId == saved.rowId }?.let { current ->
                     apiClient.update(baseUrl = stored.url, accessToken = saved.accessToken, deviceInfo = deviceInfo.forKid(saved.id))
                     _current.value = current.copy(user = saved)
@@ -335,6 +335,7 @@ class ServerRepository
             if (current.value?.server?.id == server.id) {
                 withContext(PekeDispatchers.Main) {
                     _current.value = null
+                    _currentUserDto.value = null
                 }
                 apiClient.update(baseUrl = null, accessToken = null, deviceInfo = deviceInfo)
             }
@@ -350,7 +351,7 @@ class ServerRepository
          * The user whose configuration the last finished update got, null after one that failed or answered for someone
          * no longer current. Only read and written under [userDtoUpdate].
          */
-        private var userDtoAnswered: UUID? = null
+        private var userDtoAnswered: Int? = null
 
         /**
          * Update [currentUserDto] by querying the server
@@ -360,10 +361,11 @@ class ServerRepository
          * after a user switch: [currentUserDto] can't tell, since it may still hold the cached configuration.
          */
         suspend fun updateUserDto() {
-            val user = currentUser?.id
+            val requester = currentUser
+            val rowId = requester?.rowId
             if (!userDtoUpdate.tryLock()) {
                 userDtoUpdate.lock()
-                if (user != null && userDtoAnswered == user && currentUser?.id == user) {
+                if (rowId != null && userDtoAnswered == rowId && currentUser?.rowId == rowId) {
                     userDtoUpdate.unlock()
                     return
                 }
@@ -371,10 +373,10 @@ class ServerRepository
             try {
                 userDtoAnswered = null
                 val userDto by apiClient.userApi.getCurrentUser()
-                updateUserDto(userDto)
-                if (currentUser?.id == userDto.id) {
-                    userConfigCache.save(userDto)
-                    userDtoAnswered = userDto.id
+                if (requester != null && requester.id == userDto.id && currentUser?.rowId == requester.rowId) {
+                    updateUserDto(userDto)
+                    userConfigCache.save(requester, userDto)
+                    userDtoAnswered = requester.rowId
                 }
             } finally {
                 userDtoUpdate.unlock()
